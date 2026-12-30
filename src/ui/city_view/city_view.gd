@@ -51,6 +51,7 @@ func _ready() -> void:
 	if city_map.has_signal("building_selected"):
 		city_map.building_selected.connect(_on_building_selected)
 	detail_panel.visible = false
+	_add_hero_buttons()
 	_connect_sim()
 	_refresh_all()
 
@@ -406,3 +407,19 @@ static func _format_amount(value: float) -> String:
 	if value >= 10000.0:
 		return "%.1fK" % (value / 1000.0)
 	return str(int(value))
+
+
+func _add_hero_buttons() -> void:
+	var row := pause_button.get_parent()
+	var entries := [["英雄", "heroes"], ["招募", "recruit"], ["探险", "exploration"]]
+	var index := pause_button.get_index()
+	for entry in entries:
+		var b := Button.new()
+		b.name = "Open_%s" % str(entry[1])
+		b.text = str(entry[0])
+		b.custom_minimum_size = Vector2(88, 36)
+		var tab := str(entry[1])
+		b.pressed.connect(func() -> void: GameSession.open_heroes(tab))
+		row.add_child(b)
+		row.move_child(b, index)
+		index += 1

@@ -1,0 +1,336 @@
+{
+  "_comment": "Original hero, recruitment, exploration and idle-reward definitions for Frosthold phase 3. Names and numbers are original placeholders.",
+  "classes": {
+    "infantry": {
+      "name_zh": "步兵",
+      "color": "#6f9bd1"
+    },
+    "lancer": {
+      "name_zh": "枪骑兵",
+      "color": "#d18f6f"
+    },
+    "marksman": {
+      "name_zh": "射手",
+      "color": "#8fcf8a"
+    }
+  },
+  "rarities": {
+    "rare": {
+      "name_zh": "稀有",
+      "color": "#5aa9e6",
+      "order": 1
+    },
+    "epic": {
+      "name_zh": "史诗",
+      "color": "#b07ce8",
+      "order": 2
+    },
+    "legendary": {
+      "name_zh": "传说",
+      "color": "#f2b35c",
+      "order": 3
+    }
+  },
+  "progression": {
+    "max_level": 60,
+    "max_stars": 5,
+    "level_cost_base": 20,
+    "level_cost_per_level": 12,
+    "level_cap_base": 10,
+    "level_cap_per_star": 10,
+    "star_shard_costs": [
+      10,
+      20,
+      40,
+      80
+    ],
+    "level_stat_growth": 0.08,
+    "star_stat_growth": 0.15,
+    "skill_growth_per_level": 0.03,
+    "skill_growth_per_star": 0.08
+  },
+  "starting": {
+    "heroes": [
+      "cen_yue",
+      "qi_chi"
+    ],
+    "tickets": 3,
+    "hero_xp": 150
+  },
+  "recruitment": {
+    "ticket_cost": 1,
+    "weights": {
+      "rare": 70,
+      "epic": 25,
+      "legendary": 5
+    },
+    "duplicate_shards": {
+      "rare": 5,
+      "epic": 10,
+      "legendary": 20
+    }
+  },
+  "battle": {
+    "max_seconds": 60,
+    "step_seconds": 0.1,
+    "playback_speed": 2
+  },
+  "idle": {
+    "cap_seconds": 28800,
+    "min_claim_seconds": 60,
+    "hero_xp_base_per_hour": 40,
+    "hero_xp_per_stage_per_hour": 12,
+    "food_base_per_hour": 30,
+    "food_per_stage_per_hour": 6,
+    "wood_base_per_hour": 30,
+    "wood_per_stage_per_hour": 6,
+    "ticket_every_seconds": 7200
+  },
+  "exploration": {
+    "stage_count": 30,
+    "enemy_hp_base": 150,
+    "enemy_hp_growth": 1.14,
+    "enemy_attack_base": 15,
+    "enemy_attack_growth": 1.13,
+    "enemy_defense_base": 4,
+    "enemy_defense_growth": 1.06,
+    "reward_hero_xp_base": 30,
+    "reward_hero_xp_per_stage": 10,
+    "reward_food_base": 20,
+    "reward_food_per_stage": 5,
+    "ticket_every_stages": 3
+  },
+  "heroes": [
+    {
+      "id": "cen_yue",
+      "name_zh": "岑岳",
+      "title_zh": "岩盾",
+      "troop_class": "infantry",
+      "rarity": "rare",
+      "preferred_row": "front",
+      "base_hp": 520,
+      "base_attack": 42,
+      "base_defense": 30,
+      "attack_interval": 1.2,
+      "skills": [
+        {
+          "name_zh": "盾击",
+          "kind": "damage_single",
+          "power": 1.6,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 160% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "luo_chuan",
+      "name_zh": "洛川",
+      "title_zh": "霜矛",
+      "troop_class": "lancer",
+      "rarity": "rare",
+      "preferred_row": "front",
+      "base_hp": 430,
+      "base_attack": 52,
+      "base_defense": 22,
+      "attack_interval": 1.1,
+      "skills": [
+        {
+          "name_zh": "突刺",
+          "kind": "damage_single",
+          "power": 1.8,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 180% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "qi_chi",
+      "name_zh": "栖迟",
+      "title_zh": "雪羽",
+      "troop_class": "marksman",
+      "rarity": "rare",
+      "preferred_row": "back",
+      "base_hp": 340,
+      "base_attack": 60,
+      "base_defense": 16,
+      "attack_interval": 1,
+      "skills": [
+        {
+          "name_zh": "连射",
+          "kind": "damage_single",
+          "power": 1.9,
+          "cooldown": 5,
+          "desc_zh": "对前排敌人造成攻击力 190% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "heng_shan",
+      "name_zh": "衡山",
+      "title_zh": "铁壁",
+      "troop_class": "infantry",
+      "rarity": "epic",
+      "preferred_row": "front",
+      "base_hp": 700,
+      "base_attack": 50,
+      "base_defense": 40,
+      "attack_interval": 1.2,
+      "skills": [
+        {
+          "name_zh": "铁壁",
+          "kind": "shield_self",
+          "power": 2.5,
+          "cooldown": 9,
+          "desc_zh": "获得相当于攻击力 250% 的护盾"
+        },
+        {
+          "name_zh": "震地",
+          "kind": "damage_all",
+          "power": 0.9,
+          "cooldown": 8,
+          "desc_zh": "对全体敌人造成攻击力 90% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "shuo_ye",
+      "name_zh": "朔野",
+      "title_zh": "寒锋",
+      "troop_class": "lancer",
+      "rarity": "epic",
+      "preferred_row": "front",
+      "base_hp": 560,
+      "base_attack": 66,
+      "base_defense": 28,
+      "attack_interval": 1.1,
+      "skills": [
+        {
+          "name_zh": "横扫",
+          "kind": "damage_all",
+          "power": 1.1,
+          "cooldown": 7,
+          "desc_zh": "对全体敌人造成攻击力 110% 的伤害"
+        },
+        {
+          "name_zh": "寒锋",
+          "kind": "damage_single",
+          "power": 2.2,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 220% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "cheng_yin",
+      "name_zh": "澄音",
+      "title_zh": "远弦",
+      "troop_class": "marksman",
+      "rarity": "epic",
+      "preferred_row": "back",
+      "base_hp": 420,
+      "base_attack": 76,
+      "base_defense": 20,
+      "attack_interval": 1,
+      "skills": [
+        {
+          "name_zh": "贯穿箭",
+          "kind": "damage_single",
+          "power": 2.4,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 240% 的伤害"
+        },
+        {
+          "name_zh": "箭雨",
+          "kind": "damage_all",
+          "power": 1,
+          "cooldown": 8,
+          "desc_zh": "对全体敌人造成攻击力 100% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "li_chuan",
+      "name_zh": "砺川",
+      "title_zh": "北垣",
+      "troop_class": "infantry",
+      "rarity": "legendary",
+      "preferred_row": "front",
+      "base_hp": 900,
+      "base_attack": 62,
+      "base_defense": 52,
+      "attack_interval": 1.2,
+      "skills": [
+        {
+          "name_zh": "北垣守护",
+          "kind": "shield_allies",
+          "power": 1.6,
+          "cooldown": 10,
+          "desc_zh": "为全体友军提供相当于攻击力 160% 的护盾"
+        },
+        {
+          "name_zh": "重锤",
+          "kind": "damage_single",
+          "power": 2.6,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 260% 的伤害"
+        }
+      ]
+    },
+    {
+      "id": "zhao_ye",
+      "name_zh": "照野",
+      "title_zh": "裂冰",
+      "troop_class": "lancer",
+      "rarity": "legendary",
+      "preferred_row": "front",
+      "base_hp": 720,
+      "base_attack": 84,
+      "base_defense": 36,
+      "attack_interval": 1,
+      "skills": [
+        {
+          "name_zh": "裂冰",
+          "kind": "damage_all",
+          "power": 1.5,
+          "cooldown": 7,
+          "desc_zh": "对全体敌人造成攻击力 150% 的伤害"
+        },
+        {
+          "name_zh": "鼓舞",
+          "kind": "heal_allies",
+          "power": 1.2,
+          "cooldown": 9,
+          "desc_zh": "治疗全体友军，治疗量为攻击力的 120%"
+        }
+      ]
+    },
+    {
+      "id": "shu_xing",
+      "name_zh": "疏星",
+      "title_zh": "长夜",
+      "troop_class": "marksman",
+      "rarity": "legendary",
+      "preferred_row": "back",
+      "base_hp": 540,
+      "base_attack": 96,
+      "base_defense": 26,
+      "attack_interval": 0.9,
+      "skills": [
+        {
+          "name_zh": "长夜一矢",
+          "kind": "damage_single",
+          "power": 3,
+          "cooldown": 6,
+          "desc_zh": "对前排敌人造成攻击力 300% 的伤害"
+        },
+        {
+          "name_zh": "星落",
+          "kind": "damage_all",
+          "power": 1.4,
+          "cooldown": 8,
+          "desc_zh": "对全体敌人造成攻击力 140% 的伤害"
+        }
+      ]
+    }
+  ]
+}
