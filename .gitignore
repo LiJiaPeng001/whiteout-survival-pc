@@ -1,0 +1,12 @@
+# Godot 4 generated files
+.godot/
+*.translation
+
+# macOS
+.DS_Store
+
+# Exports
+export/*.app
+export/*.exe
+export/*.zip
+export/*.dmg

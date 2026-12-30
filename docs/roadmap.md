@@ -1,0 +1,10 @@
+# Roadmap
+
+- Phase 1: project skeleton, menu to city, window settings, clock, data loading, save/load. Implemented.
+- Phase 2: city view, resources, survivors, day/night and blizzards, building upgrades.
+- Phase 3: heroes and exploration.
+- Phase 4: troops, expeditions, world map (solo gathering and monsters).
+- Phase 5: research, quests, progression.
+- Phase 6: polish and desktop export.
+
+Out of scope for now: alliance and other team gameplay, attacking other players, monetization, mid/late-game systems.

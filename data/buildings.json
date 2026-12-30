@@ -1,0 +1,13 @@
+{
+  "_comment": "Provisional original definitions for phase 1 data loading. Names are placeholders pending the naming decision.",
+  "buildings": [
+    { "id": "hearth", "name_zh": "暖核", "name_en": "Hearth", "category": "core", "max_level": 30, "unlock_core_level": 1 },
+    { "id": "bunkhouse", "name_zh": "木屋", "name_en": "Bunkhouse", "category": "survivor", "max_level": 30, "unlock_core_level": 1 },
+    { "id": "kitchen", "name_zh": "炊房", "name_en": "Kitchen", "category": "survivor", "max_level": 30, "unlock_core_level": 1 },
+    { "id": "infirmary_hut", "name_zh": "药庐", "name_en": "Herbal Hut", "category": "survivor", "max_level": 30, "unlock_core_level": 2 },
+    { "id": "lumber_camp", "name_zh": "伐木场", "name_en": "Lumber Camp", "category": "production", "max_level": 30, "unlock_core_level": 1, "produces": "wood" },
+    { "id": "fuel_pit", "name_zh": "燃料坑", "name_en": "Fuel Pit", "category": "production", "max_level": 30, "unlock_core_level": 2, "produces": "fuel" },
+    { "id": "ore_pit", "name_zh": "矿坑", "name_en": "Ore Pit", "category": "production", "max_level": 30, "unlock_core_level": 3, "produces": "metal" },
+    { "id": "hunting_lodge", "name_zh": "狩猎屋", "name_en": "Hunting Lodge", "category": "production", "max_level": 30, "unlock_core_level": 1, "produces": "food" }
+  ]
+}

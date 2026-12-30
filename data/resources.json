@@ -1,0 +1,9 @@
+{
+  "_comment": "Provisional original definitions. Names and numbers are placeholders, not taken from any existing game.",
+  "resources": [
+    { "id": "food", "name_zh": "食物", "name_en": "Food", "starting_amount": 200, "color": "#f2b35c" },
+    { "id": "wood", "name_zh": "木材", "name_en": "Wood", "starting_amount": 300, "color": "#c89b6d" },
+    { "id": "fuel", "name_zh": "燃料", "name_en": "Fuel", "starting_amount": 120, "color": "#8fb8de" },
+    { "id": "metal", "name_zh": "金属", "name_en": "Metal", "starting_amount": 60, "color": "#c9d1dc" }
+  ]
+}

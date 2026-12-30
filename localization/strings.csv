@@ -1,0 +1,31 @@
+keys,zh_CN,en
+game_title,霜境,Frosthold
+menu_subtitle,冰雪末日中的营地生存 · 单机版,Camp survival in a frozen apocalypse · Single-player
+menu_continue,继续游戏,Continue
+menu_new_game,新游戏,New Game
+menu_settings,设置,Settings
+menu_quit,退出,Quit
+menu_save_found,已找到存档，可以继续游戏。,Save found. You can continue.
+menu_no_save,还没有存档。,No save yet.
+menu_load_failed,存档读取失败，请开始新游戏。,Could not load the save. Start a new game.
+confirm_overwrite,开始新游戏会覆盖已有存档，确定吗？,Starting a new game will overwrite the existing save. Continue?
+confirm_yes,覆盖并开始,Overwrite and start
+confirm_no,取消,Cancel
+settings_resolution,分辨率,Resolution
+settings_fullscreen,全屏,Fullscreen
+settings_back,返回,Back
+city_day,第 %d 天,Day %d
+city_pause,暂停,Pause
+city_resume,继续,Resume
+city_speed,速度 ×%d,Speed x%d
+city_buildings,建筑,Buildings
+city_not_built,未建造,Not built
+city_level,等级 %d,Level %d
+city_save,保存,Save
+city_saved,已保存,Saved
+city_save_failed,保存失败,Save failed
+city_menu,返回主菜单,Main Menu
+city_loaded,已读取上次存档,Loaded previous save
+city_new_camp,新的营地,New camp
+city_empty_plot,空地 · 核心建筑将建在这里,Empty plot · the core building will stand here
+city_hints,空格：暂停/继续    Tab：切换速度    Esc：返回主菜单,Space: pause/resume    Tab: change speed    Esc: main menu
