@@ -35,8 +35,29 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.78, 0.86, 0.93, 1)
 
-[node name="Snowfield" type="Node2D" parent="."]
-script = ExtResource("3_snow")
+[node name="NightOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.04, 0.13, 0.84)
+
+[node name="BlizzardOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.75, 0.85, 1, 0.18)
 
 [node name="CityMap" type="Control" parent="."]
 unique_name_in_owner = true
@@ -45,9 +66,9 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = 120.0
+offset_top = 134.0
 offset_right = -360.0
-offset_bottom = -90.0
+offset_bottom = -116.0
 grow_horizontal = 2
 grow_vertical = 2
 clip_contents = true
@@ -62,17 +83,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="BlizzardOverlay" type="ColorRect" parent="."]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.75, 0.85, 1, 0.18)
+[node name="Snowfield" type="Node2D" parent="."]
+script = ExtResource("3_snow")
 
 [node name="TopBar" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -150,16 +162,16 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -78.0
+offset_top = -108.0
 grow_horizontal = 2
 grow_vertical = 0
 
 [node name="BottomMargin" type="MarginContainer" parent="BottomBar"]
 layout_mode = 2
 theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 4
 
 [node name="BottomRow" type="HBoxContainer" parent="BottomBar/BottomMargin"]
 layout_mode = 2
@@ -175,7 +187,8 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = ""
-autowrap_mode = 2
+autowrap_mode = 0
+visible = false
 
 [node name="SaveStatus" type="Label" parent="BottomBar/BottomMargin/BottomRow"]
 unique_name_in_owner = true
@@ -192,7 +205,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -340.0
 offset_top = 120.0
-offset_bottom = -90.0
+offset_bottom = -116.0
 grow_horizontal = 0
 grow_vertical = 2
 

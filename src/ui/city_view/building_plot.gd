@@ -65,6 +65,19 @@ func refresh(sim: CitySim) -> void:
 	if sim == null:
 		_subtitle.text = ""
 		return
+	# Tint only the building surface so its name stays readable at night.
+	var tint := Color.WHITE
+	var night := sim.is_night()
+	var blizzard := sim.blizzard_remaining > 0.0
+	if night:
+		tint = Color(0.48, 0.54, 0.72, 1)
+		if blizzard:
+			tint = Color(0.43, 0.55, 0.75, 1)
+		if building_id == "hearth" and sim.hearth_on:
+			tint = Color(0.95, 0.86, 0.75, 1)
+	elif blizzard:
+		tint = Color(0.62, 0.76, 0.90, 1)
+	_fill.self_modulate = tint
 	var b := sim.get_building(building_uid)
 	if b.is_empty():
 		_subtitle.text = ""

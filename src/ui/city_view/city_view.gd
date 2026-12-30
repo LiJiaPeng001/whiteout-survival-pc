@@ -20,6 +20,12 @@ extends Control
 @onready var recruit_button: Button = %RecruitButton
 @onready var city_map: Control = %CityMap
 @onready var blizzard_overlay: ColorRect = %BlizzardOverlay
+@onready var night_overlay: ColorRect = %NightOverlay
+
+const EVENT_LOG_VISIBLE := 6
+var _event_log: GridContainer
+var _event_entries: Array[Label] = []
+var _fallback_log := ""
 @onready var sky: ColorRect = %Sky
 
 var _resource_labels: Dictionary = {}
@@ -30,6 +36,7 @@ var _sim_connected: bool = false
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	_build_resource_bar()
+	_setup_event_log()
 	pause_button.pressed.connect(func() -> void: GameClock.toggle_pause())
 	speed_button.pressed.connect(func() -> void: GameClock.cycle_speed())
 	%SaveButton.pressed.connect(_on_save)
@@ -95,7 +102,7 @@ func _refresh_all() -> void:
 	_refresh_survivor_strip()
 	_refresh_weather_visuals()
 	if GameSession.sim != null:
-		log_label.text = "  |  ".join(GameSession.sim.notices) if GameSession.sim.notices.size() > 0 else ""
+		_refresh_log()
 
 
 func _refresh_clock() -> void:
@@ -164,16 +171,19 @@ func _refresh_weather_visuals() -> void:
 		return
 	var night := sim.is_night()
 	var blizzard := sim.blizzard_remaining > 0.0
-	if blizzard:
-		sky.color = Color(0.22, 0.28, 0.38, 1)
-		blizzard_overlay.color = Color(0.75, 0.85, 1.0, 0.18)
-		blizzard_overlay.visible = true
-	elif night:
-		sky.color = Color(0.12, 0.16, 0.26, 1)
-		blizzard_overlay.visible = false
+	night_overlay.visible = night
+	blizzard_overlay.visible = blizzard
+	if night:
+		sky.color = Color(0.08, 0.11, 0.22, 1)
+	elif blizzard:
+		sky.color = Color(0.30, 0.48, 0.64, 1)
 	else:
 		sky.color = Color(0.55, 0.68, 0.82, 1)
-		blizzard_overlay.visible = false
+	if blizzard:
+		if night:
+			blizzard_overlay.color = Color(0.10, 0.38, 0.60, 0.22)
+		else:
+			blizzard_overlay.color = Color(0.12, 0.40, 0.64, 0.55)
 
 
 func _on_building_selected(uid: String) -> void:
@@ -340,7 +350,54 @@ func _on_save() -> void:
 
 
 func _on_log(text: String) -> void:
-	log_label.text = text
+	_fallback_log = text
+	_refresh_log()
+
+
+func _setup_event_log() -> void:
+	log_label.visible = false
+	survivor_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	save_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_event_log = GridContainer.new()
+	_event_log.name = "EventLogGrid"
+	_event_log.columns = 3
+	_event_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_event_log.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_event_log.clip_contents = true
+	_event_log.add_theme_constant_override("h_separation", 20)
+	_event_log.add_theme_constant_override("v_separation", 4)
+	var row := log_label.get_parent()
+	row.add_child(_event_log)
+	row.move_child(_event_log, log_label.get_index() + 1)
+	for i in EVENT_LOG_VISIBLE:
+		var entry := Label.new()
+		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry.custom_minimum_size = Vector2(0, 30)
+		entry.autowrap_mode = TextServer.AUTOWRAP_OFF
+		entry.clip_text = true
+		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		entry.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		entry.add_theme_font_size_override("font_size", 18)
+		_event_log.add_child(entry)
+		_event_entries.append(entry)
+
+
+func _refresh_log() -> void:
+	var entries: PackedStringArray = []
+	if GameSession.sim != null:
+		entries = GameSession.sim.notices.duplicate()
+	if entries.is_empty() and not _fallback_log.is_empty():
+		entries.append(_fallback_log)
+	var start := maxi(0, entries.size() - EVENT_LOG_VISIBLE)
+	for i in EVENT_LOG_VISIBLE:
+		var label := _event_entries[i]
+		var index := start + i
+		var value := str(entries[index]) if index < entries.size() else ""
+		if label.text != value:
+			label.text = value
+			label.tooltip_text = value
+		var latest := not value.is_empty() and index == entries.size() - 1
+		label.add_theme_color_override("font_color", UiTheme.COLOR_ACCENT if latest else UiTheme.COLOR_TEXT)
 
 
 static func _format_amount(value: float) -> String:

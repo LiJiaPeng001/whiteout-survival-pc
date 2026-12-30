@@ -6,7 +6,7 @@ signal building_selected(building_uid: String)
 const TILE := 56.0
 
 var _plots: Dictionary = {}
-var _camera_offset := Vector2(0, 0)
+var _camera_offset := Vector2(0, 36)
 var _dragging := false
 var _drag_from := Vector2.ZERO
 var _offset_from := Vector2.ZERO
