@@ -31,6 +31,10 @@ var _fallback_log := ""
 var _resource_labels: Dictionary = {}
 var _selected_uid: String = ""
 var _sim_connected: bool = false
+var _quest_tracker: PanelContainer
+var _quest_tracker_box: VBoxContainer
+var _research_button: Button
+var _tracker_signature := ""
 
 
 func _ready() -> void:
@@ -52,6 +56,8 @@ func _ready() -> void:
 		city_map.building_selected.connect(_on_building_selected)
 	detail_panel.visible = false
 	_add_hero_buttons()
+	_setup_quest_tracker()
+	_setup_research_button()
 	_connect_sim()
 	_refresh_all()
 
@@ -65,6 +71,8 @@ func _process(_delta: float) -> void:
 		city_map.refresh(GameSession.sim)
 	if detail_panel.visible and not _selected_uid.is_empty():
 		_populate_detail(_selected_uid)
+	_refresh_quest_tracker()
+	_refresh_quest_button()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -231,6 +239,15 @@ func _populate_detail(uid: String) -> void:
 			lines.append("病床 %d · 生病 %d" % [sim.get_clinic_beds(), sim.count_survivors("sick")])
 		if uid == "kitchen":
 			lines.append("改善食物效率，降低消耗")
+		if uid == "study_hall":
+			if GameSession.research != null:
+				var lab: ResearchLab = GameSession.research
+				lines.append("累计研究 %d 级" % lab.total_levels())
+				if not lab.active.is_empty():
+					lines.append("研究中：%s %d 级 · 剩余 %.0f 秒" % [lab.tech_name_zh(str(lab.active.get("tech_id", ""))), int(lab.active.get("to_level", 1)), float(lab.active.get("remaining", 0.0))])
+			lines.append("研究发展、经济、战斗三类科技")
+	if not built and uid == "study_hall":
+		lines.append("研习所用于研究发展、经济、战斗三类科技。")
 	if float(b.get("upgrade_remaining", 0.0)) > 0.0:
 		lines.append("建造剩余 %.0f 秒" % float(b.get("upgrade_remaining", 0.0)))
 	else:
@@ -243,7 +260,7 @@ func _populate_detail(uid: String) -> void:
 				var amount := float(cost.get(rid, 0.0))
 				if amount > 0.0:
 					parts.append("%s %d" % [str(DataLoader.get_resource(rid).get("name_zh", rid)), int(amount)])
-			lines.append("下一级：%s · %.0f 秒" % [" / ".join(parts), sim.get_upgrade_seconds(uid)])
+			lines.append("下一级：%s · %.0f 秒" % [" / ".join(parts), sim.get_effective_upgrade_seconds(uid)])
 			var gate := sim.can_upgrade(uid)
 			if not bool(gate.get("ok", false)):
 				lines.append(str(gate.get("reason", "")))
@@ -261,6 +278,9 @@ func _populate_detail(uid: String) -> void:
 	upgrade_button.visible = true
 	upgrade_button.disabled = not bool(gate2.get("ok", false))
 	upgrade_button.text = "建造" if not built else "升级"
+
+	if _research_button != null:
+		_research_button.visible = uid == "study_hall" and built
 
 	_rebuild_assign_box(uid)
 
@@ -409,6 +429,85 @@ static func _format_amount(value: float) -> String:
 	return str(int(value))
 
 
+func _setup_research_button() -> void:
+	_research_button = Button.new()
+	_research_button.name = "OpenResearchFromBuilding"
+	_research_button.text = "打开研究"
+	_research_button.custom_minimum_size = Vector2(0, 36)
+	_research_button.visible = false
+	_research_button.pressed.connect(func() -> void: GameSession.open_research())
+	upgrade_button.get_parent().add_child(_research_button)
+	upgrade_button.get_parent().move_child(_research_button, upgrade_button.get_index() + 1)
+
+
+func _setup_quest_tracker() -> void:
+	_quest_tracker = PanelContainer.new()
+	_quest_tracker.name = "QuestTracker"
+	_quest_tracker.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_quest_tracker.offset_left = 16
+	_quest_tracker.offset_top = 124
+	_quest_tracker.offset_right = 330
+	_quest_tracker.offset_bottom = 300
+	_quest_tracker.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_quest_tracker)
+	_quest_tracker_box = VBoxContainer.new()
+	_quest_tracker_box.add_theme_constant_override("separation", 4)
+	_quest_tracker.add_child(_quest_tracker_box)
+
+
+func _refresh_quest_button() -> void:
+	var b := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/Open_quests") as Button
+	if b == null or GameSession.quests == null:
+		return
+	var n := GameSession.quests.claimable_count()
+	var text := "任务" if n <= 0 else "任务 · %d" % n
+	if b.text != text:
+		b.text = text
+
+
+func _refresh_quest_tracker() -> void:
+	if _quest_tracker_box == null or GameSession.quests == null:
+		return
+	var q: QuestBoard = GameSession.quests
+	var ch := q.current_chapter()
+	var lines := q.tracker_lines(3)
+	var sig := str(q.chapter_index) + str(q.chapter_claimed.size()) + str(lines) + str(q.claimable_count())
+	if sig == _tracker_signature:
+		return
+	_tracker_signature = sig
+	for c in _quest_tracker_box.get_children():
+		c.queue_free()
+	var title := Label.new()
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", UiTheme.COLOR_ACCENT)
+	title.text = str(ch.get("title_zh", "章节已全部完成")) if not ch.is_empty() else "章节已全部完成"
+	_quest_tracker_box.add_child(title)
+	if ch.is_empty():
+		var done := Label.new()
+		done.text = "继续每日任务和成长目标"
+		done.add_theme_font_size_override("font_size", 16)
+		_quest_tracker_box.add_child(done)
+	elif lines.is_empty():
+		var ready := Label.new()
+		ready.text = "本章任务已完成，去任务页领取章节奖励"
+		ready.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ready.add_theme_font_size_override("font_size", 16)
+		_quest_tracker_box.add_child(ready)
+	for line in lines:
+		var l := Label.new()
+		l.add_theme_font_size_override("font_size", 16)
+		var mark := "✓ " if bool(line.get("done", false)) else "· "
+		l.text = "%s%s  %d/%d" % [mark, str(line.get("title", "")), int(line.get("progress", 0)), int(line.get("target", 1))]
+		if bool(line.get("done", false)):
+			l.add_theme_color_override("font_color", Color(0.6, 0.9, 0.65))
+		_quest_tracker_box.add_child(l)
+	var open := Button.new()
+	open.text = "查看任务"
+	open.custom_minimum_size = Vector2(0, 32)
+	open.pressed.connect(func() -> void: GameSession.open_quests("chapter"))
+	_quest_tracker_box.add_child(open)
+
+
 func _add_hero_buttons() -> void:
 	var row := pause_button.get_parent()
 	var entries := [
@@ -417,6 +516,8 @@ func _add_hero_buttons() -> void:
 		["探险", "exploration"],
 		["部队", "troops"],
 		["世界", "world"],
+		["研习", "research"],
+		["任务", "quests"],
 	]
 	var index := pause_button.get_index()
 	for entry in entries:
@@ -429,6 +530,11 @@ func _add_hero_buttons() -> void:
 			b.pressed.connect(func() -> void: GameSession.open_troops())
 		elif key == "world":
 			b.pressed.connect(func() -> void: GameSession.open_world_map())
+		elif key == "research":
+			b.pressed.connect(func() -> void: GameSession.open_research())
+		elif key == "quests":
+			b.name = "Open_quests"
+			b.pressed.connect(func() -> void: GameSession.open_quests("chapter"))
 		else:
 			b.pressed.connect(func() -> void: GameSession.open_heroes(key))
 		row.add_child(b)

@@ -5,6 +5,10 @@ extends RefCounted
 
 signal changed
 signal log_message(text: String)
+## Phase 5 quest hooks.
+signal hero_recruited
+signal idle_claimed
+signal stage_cleared(stage: int)
 
 const HEROES_PATH := "res://data/heroes.json"
 const SLOT_COUNT := 5
@@ -335,6 +339,7 @@ func recruit() -> Dictionary:
 		log_message.emit("招募券不足")
 		return {"ok": false, "reason": "招募券不足"}
 	tickets -= recruit_cost()
+	hero_recruited.emit()
 	var weights: Dictionary = cfg.get("recruitment", {}).get("weights", {"rare": 70, "epic": 25, "legendary": 5})
 	var total := 0.0
 	for r in weights:
@@ -544,6 +549,7 @@ func apply_battle_result(stage: int, victory: bool) -> Dictionary:
 	if not victory or stage != highest_cleared + 1:
 		return {}
 	highest_cleared = stage
+	stage_cleared.emit(stage)
 	var reward := stage_reward(stage)
 	hero_xp += float(reward.hero_xp)
 	tickets += int(reward.tickets)
@@ -605,6 +611,7 @@ func claim_idle() -> Dictionary:
 	hero_xp += float(reward.hero_xp)
 	tickets += int(reward.tickets)
 	idle_seconds = 0.0
+	idle_claimed.emit()
 	log_message.emit("领取挂机奖励")
 	changed.emit()
 	return reward

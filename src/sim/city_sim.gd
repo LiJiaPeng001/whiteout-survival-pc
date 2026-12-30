@@ -6,6 +6,9 @@ extends RefCounted
 
 signal changed
 signal log_message(text: String)
+## Phase 5 quest hooks.
+signal building_finished(building_id: String, level: int, was_built: bool)
+signal survivor_recruited
 
 const SURVIVOR_PATH := "res://data/survivors.json"
 const WEATHER_PATH := "res://data/weather.json"
@@ -76,6 +79,7 @@ func from_dict(data: Dictionary) -> void:
 	else:
 		for def in DataLoader.buildings:
 			buildings.append(_make_building(str(def["id"]), int(def.get("start_level", 1)), bool(def.get("starts_built", false))))
+	_ensure_defined_buildings()
 	survivors.clear()
 	var saved_survivors: Variant = data.get("survivors", [])
 	if typeof(saved_survivors) == TYPE_ARRAY and not saved_survivors.is_empty():
@@ -373,6 +377,7 @@ func recruit_survivor() -> bool:
 		resources[rid] = float(resources.get(rid, 0.0)) - float(cost[rid])
 	var s := _make_survivor()
 	survivors.append(s)
+	survivor_recruited.emit()
 	_push_log("%s 加入了营地" % str(s.get("name", "幸存者")))
 	changed.emit()
 	return true
@@ -431,6 +436,25 @@ func _read_json_object(path: String) -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
+
+
+## Older saves predate buildings added in later phases; add them unbuilt.
+func _ensure_defined_buildings() -> void:
+	for def in DataLoader.buildings:
+		var id := str(def["id"])
+		if get_building(id).is_empty():
+			buildings.append(_make_building(id, int(def.get("start_level", 1)), false))
+
+
+func research_bonus(effect: String) -> float:
+	if GameSession.research == null:
+		return 0.0
+	return GameSession.research.bonus(effect)
+
+
+## Upgrade duration after the construction-speed research bonus.
+func get_effective_upgrade_seconds(building_uid: String) -> float:
+	return get_upgrade_seconds(building_uid) / (1.0 + research_bonus("build_speed"))
 
 
 func _make_building(id: String, level: int, built: bool) -> Dictionary:
@@ -571,12 +595,13 @@ func _tick_upgrades(delta_sim: float) -> void:
 	if b.is_empty():
 		build_queue_uid = ""
 		return
-	var remaining := float(b.get("upgrade_remaining", 0.0)) - delta_sim
+	var remaining := float(b.get("upgrade_remaining", 0.0)) - delta_sim * (1.0 + research_bonus("build_speed"))
 	if remaining > 0.0:
 		b["upgrade_remaining"] = remaining
 		_replace_building(b)
 		return
 	var to_level := int(b.get("upgrading_to", int(b.get("level", 1)) + 1))
+	var was_built := bool(b.get("built", false))
 	b["built"] = true
 	b["level"] = to_level
 	b["upgrade_remaining"] = 0.0
@@ -585,6 +610,7 @@ func _tick_upgrades(delta_sim: float) -> void:
 	var def := DataLoader.get_building(str(b.get("id", "")))
 	_push_log("%s 升至 %d 级" % [str(def.get("name_zh", b.get("id"))), to_level])
 	build_queue_uid = ""
+	building_finished.emit(str(b.get("id", "")), to_level, was_built)
 
 
 func _tick_hearth_and_temperature(delta_sim: float) -> void:
@@ -699,7 +725,8 @@ func _tick_production(delta_sim: float) -> void:
 			continue
 		var level := int(b.get("level", 1))
 		var per := float(def.get("output_per_worker", 0.2)) + float(def.get("output_per_level", 0.05)) * float(level - 1)
-		var amount := per * float(workers) * efficiency * delta_sim
+		var output_bonus := 1.0 + research_bonus("%s_output" % produces)
+		var amount := per * float(workers) * efficiency * output_bonus * delta_sim
 		var cap := get_storage_cap(produces)
 		var have := float(resources.get(produces, 0.0))
 		var room := maxf(0.0, cap - have)

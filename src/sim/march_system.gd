@@ -5,6 +5,8 @@ extends RefCounted
 signal changed
 signal log_message(text: String)
 signal battle_resolved(report: Dictionary)
+## Phase 5 quest hook. kind is resource or beast.
+signal march_finished(kind: String, victory: bool)
 
 const MAP_PATH := "res://data/world_map.json"
 const TROOPS_PATH := "res://data/troops.json"
@@ -71,7 +73,10 @@ func get_node(node_id: String) -> Dictionary:
 
 
 func march_slots(march_hall_level: int) -> int:
-	return maxi(1, march_hall_level)
+	var extra := 0
+	if GameSession.research != null:
+		extra = int(round(GameSession.research.bonus("march_slots")))
+	return maxi(1, march_hall_level) + extra
 
 
 func active_march_count() -> int:
@@ -156,6 +161,11 @@ func hero_bonuses(heroes: HeroRoster) -> Dictionary:
 					bonuses.gather_speed += power
 				"wound_reduce":
 					bonuses.wound_reduce += power
+	if GameSession.research != null:
+		bonuses.attack_mult += GameSession.research.bonus("troop_attack")
+		bonuses.defense_mult += GameSession.research.bonus("troop_defense")
+		bonuses.gather_speed += GameSession.research.bonus("gather_speed")
+		bonuses["hp_mult"] = GameSession.research.bonus("troop_hp")
 	return bonuses
 
 
@@ -353,6 +363,9 @@ func _finish_return(m: Dictionary, troops: TroopForce, city: CitySim, rest_level
 			GameSession.heroes.hero_xp += xp
 		city.changed.emit()
 	_push_log("部队返回营地")
+	var kind := str(m.get("kind", "resource"))
+	var victory := kind != "beast" or not rewards.is_empty()
+	march_finished.emit(kind, victory)
 
 
 func _building_level(city: CitySim, building_id: String) -> int:

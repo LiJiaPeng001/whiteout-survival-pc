@@ -5,6 +5,8 @@ extends RefCounted
 
 signal changed
 signal log_message(text: String)
+## Phase 5 quest hook.
+signal troops_trained(count: int)
 
 const DATA_PATH := "res://data/troops.json"
 const CLASSES: Array[String] = ["infantry", "lancer", "marksman"]
@@ -322,7 +324,7 @@ func _tick_training(delta: float) -> void:
 		return
 	var job: Dictionary = training_queue[0]
 	var unit := float(job.get("unit_seconds", 5.0))
-	var progress := float(job.get("progress", 0.0)) + delta
+	var progress := float(job.get("progress", 0.0)) + delta * (1.0 + _research_bonus("train_speed"))
 	var finished := 0
 	while progress >= unit and int(job.get("remaining_count", 0)) > 0:
 		progress -= unit
@@ -335,6 +337,7 @@ func _tick_training(delta: float) -> void:
 	training_queue[0] = job
 	if finished > 0:
 		_push_log("训练完成 %d 名%s%s" % [finished, get_tier_name_zh(str(job.get("tier", ""))), get_class_name_zh(str(job.get("troop_class", "")))])
+		troops_trained.emit(finished)
 		changed.emit()
 	if int(job.get("remaining_count", 0)) <= 0:
 		training_queue.remove_at(0)
@@ -349,7 +352,7 @@ func _tick_healing(delta: float, rest_ward_level: int) -> void:
 	var need := float(inf.get("heal_seconds_per_troop", 3.0))
 	# Higher ward levels heal a bit faster.
 	need = maxf(0.8, need / (1.0 + 0.12 * float(rest_ward_level - 1)))
-	_heal_progress += delta
+	_heal_progress += delta * (1.0 + _research_bonus("heal_speed"))
 	var healed_any := false
 	while _heal_progress >= need and total_wounded() > 0:
 		_heal_progress -= need
@@ -374,6 +377,12 @@ func _pick_wounded() -> Dictionary:
 			if get_wounded(c, t) > 0:
 				return {"troop_class": c, "tier": t}
 	return {}
+
+
+func _research_bonus(effect: String) -> float:
+	if GameSession.research == null:
+		return 0.0
+	return GameSession.research.bonus(effect)
 
 
 func _load_cfg() -> void:

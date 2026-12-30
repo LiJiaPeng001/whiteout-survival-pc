@@ -1,0 +1,82 @@
+{
+  "_comment": "Original chapter quests, daily quests and growth goals for Frosthold phase 5.",
+  "chapters": [
+    {
+      "id": "chapter_1", "title_zh": "第一章 · 立足冰原",
+      "summary_zh": "让营地站稳脚跟：升级暖核，扩大生产，备好燃料。",
+      "quests": [
+        { "id": "c1_assign", "title_zh": "安排人手", "desc_zh": "让至少 4 名幸存者在工位上工作。", "metric": "workers", "target": 4, "reward": { "food": 40, "wood": 40 } },
+        { "id": "c1_lumber", "title_zh": "扩建伐木场", "desc_zh": "把伐木场升到 2 级。", "metric": "building_level", "building": "lumber_camp", "target": 2, "reward": { "wood": 60 } },
+        { "id": "c1_hearth", "title_zh": "壮大暖核", "desc_zh": "把暖核升到 2 级。", "metric": "hearth_level", "target": 2, "reward": { "food": 80, "wood": 80 } },
+        { "id": "c1_fuel", "title_zh": "备好燃料", "desc_zh": "建造燃料坑，并派幸存者去采集燃料。", "metric": "building_built", "building": "fuel_pit", "target": 1, "reward": { "fuel": 60 } },
+        { "id": "c1_bunk", "title_zh": "添置床位", "desc_zh": "把木屋升到 2 级，然后招募 1 名幸存者。", "metric": "survivors_recruited", "target": 1, "reward": { "food": 60, "wood": 40 } }
+      ],
+      "reward": { "food": 120, "wood": 120, "fuel": 60, "hero_xp": 60 }
+    },
+    {
+      "id": "chapter_2", "title_zh": "第二章 · 英雄与探险",
+      "summary_zh": "招募英雄，带他们去探险，领取挂机奖励。",
+      "quests": [
+        { "id": "c2_recruit", "title_zh": "招募英雄", "desc_zh": "在招募页招募 1 次英雄。", "metric": "hero_recruits", "target": 1, "reward": { "hero_xp": 40 } },
+        { "id": "c2_level", "title_zh": "培养英雄", "desc_zh": "把任意英雄升到 3 级。", "metric": "hero_max_level", "target": 3, "reward": { "hero_xp": 60 } },
+        { "id": "c2_stage", "title_zh": "初次探险", "desc_zh": "通过探险第 2 关。", "metric": "exploration_stage", "target": 2, "reward": { "tickets": 1 } },
+        { "id": "c2_idle", "title_zh": "挂机收获", "desc_zh": "领取 1 次探险挂机奖励。", "metric": "idle_claims", "target": 1, "reward": { "food": 60, "wood": 60 } }
+      ],
+      "reward": { "food": 150, "wood": 150, "hero_xp": 100, "tickets": 1 }
+    },
+    {
+      "id": "chapter_3", "title_zh": "第三章 · 整军出征",
+      "summary_zh": "训练部队，派他们去世界地图采集和清剿野怪。",
+      "quests": [
+        { "id": "c3_train", "title_zh": "训练部队", "desc_zh": "累计训练 10 名部队。", "metric": "troops_trained", "target": 10, "reward": { "food": 80, "wood": 60 } },
+        { "id": "c3_gather", "title_zh": "外出采集", "desc_zh": "在世界地图完成 1 次采集。", "metric": "gathers", "target": 1, "reward": { "wood": 80 } },
+        { "id": "c3_beast", "title_zh": "清剿野怪", "desc_zh": "击败 1 只世界地图上的野怪。", "metric": "beast_wins", "target": 1, "reward": { "hero_xp": 60, "metal": 20 } },
+        { "id": "c3_hearth", "title_zh": "暖核再升级", "desc_zh": "把暖核升到 3 级。", "metric": "hearth_level", "target": 3, "reward": { "food": 100, "wood": 120, "fuel": 60 } }
+      ],
+      "reward": { "food": 180, "wood": 180, "fuel": 80, "metal": 40 }
+    },
+    {
+      "id": "chapter_4", "title_zh": "第四章 · 研习开篇",
+      "summary_zh": "建造研习所，开始研究科技。",
+      "quests": [
+        { "id": "c4_hall", "title_zh": "建造研习所", "desc_zh": "暖核 2 级后可以建造研习所。", "metric": "building_built", "building": "study_hall", "target": 1, "reward": { "wood": 80, "food": 60 } },
+        { "id": "c4_research", "title_zh": "完成研究", "desc_zh": "完成 1 项研究。", "metric": "research_levels", "target": 1, "reward": { "food": 60, "wood": 60 } },
+        { "id": "c4_research3", "title_zh": "深入研究", "desc_zh": "累计完成 3 级研究。", "metric": "research_levels", "target": 3, "reward": { "metal": 30, "hero_xp": 60 } },
+        { "id": "c4_ore", "title_zh": "开采金属", "desc_zh": "建造矿坑。", "metric": "building_built", "building": "ore_pit", "target": 1, "reward": { "metal": 30 } }
+      ],
+      "reward": { "food": 200, "wood": 200, "fuel": 100, "metal": 60, "tickets": 1 }
+    },
+    {
+      "id": "chapter_5", "title_zh": "第五章 · 营地壮大",
+      "summary_zh": "继续提升暖核、英雄和科技，为更远的冰原做准备。",
+      "quests": [
+        { "id": "c5_hearth", "title_zh": "暖核 5 级", "desc_zh": "把暖核升到 5 级。", "metric": "hearth_level", "target": 5, "reward": { "food": 200, "wood": 200, "fuel": 100 } },
+        { "id": "c5_stage", "title_zh": "探险第 8 关", "desc_zh": "通过探险第 8 关。", "metric": "exploration_stage", "target": 8, "reward": { "tickets": 1, "hero_xp": 100 } },
+        { "id": "c5_research", "title_zh": "研究 8 级", "desc_zh": "累计完成 8 级研究。", "metric": "research_levels", "target": 8, "reward": { "metal": 60 } },
+        { "id": "c5_beast", "title_zh": "连续清剿", "desc_zh": "累计击败 3 只野怪。", "metric": "beast_wins", "target": 3, "reward": { "hero_xp": 120 } }
+      ],
+      "reward": { "food": 300, "wood": 300, "fuel": 150, "metal": 100, "tickets": 2 }
+    }
+  ],
+  "daily": [
+    { "id": "d_upgrade", "title_zh": "大兴土木", "desc_zh": "完成 1 次建筑建造或升级。", "metric": "upgrades", "target": 1, "reward": { "wood": 40, "food": 30 } },
+    { "id": "d_train", "title_zh": "操练士卒", "desc_zh": "训练 5 名部队。", "metric": "troops_trained", "target": 5, "reward": { "food": 50 } },
+    { "id": "d_gather", "title_zh": "外出采集", "desc_zh": "完成 1 次世界地图采集。", "metric": "gathers", "target": 1, "reward": { "wood": 50, "fuel": 20 } },
+    { "id": "d_recruit", "title_zh": "招贤纳士", "desc_zh": "招募 1 次英雄。", "metric": "hero_recruits", "target": 1, "reward": { "hero_xp": 40 } },
+    { "id": "d_research", "title_zh": "潜心研习", "desc_zh": "完成 1 级研究。", "metric": "research_levels", "target": 1, "reward": { "metal": 15, "wood": 30 } },
+    { "id": "d_stage", "title_zh": "探险推进", "desc_zh": "通过 1 关探险。", "metric": "stages_cleared", "target": 1, "reward": { "hero_xp": 50 } }
+  ],
+  "daily_all_reward": { "food": 80, "wood": 80, "fuel": 40, "tickets": 1 },
+  "growth": [
+    { "id": "g_hearth3", "title_zh": "暖核 3 级", "desc_zh": "把暖核升到 3 级。", "metric": "hearth_level", "target": 3, "reward": { "food": 100, "wood": 100 } },
+    { "id": "g_hearth5", "title_zh": "暖核 5 级", "desc_zh": "把暖核升到 5 级。", "metric": "hearth_level", "target": 5, "reward": { "food": 200, "wood": 200, "metal": 50 } },
+    { "id": "g_hearth7", "title_zh": "暖核 7 级", "desc_zh": "把暖核升到 7 级。", "metric": "hearth_level", "target": 7, "reward": { "food": 350, "wood": 350, "metal": 100, "tickets": 2 } },
+    { "id": "g_stage5", "title_zh": "探险第 5 关", "desc_zh": "通过探险第 5 关。", "metric": "exploration_stage", "target": 5, "reward": { "hero_xp": 80 } },
+    { "id": "g_stage10", "title_zh": "探险第 10 关", "desc_zh": "通过探险第 10 关。", "metric": "exploration_stage", "target": 10, "reward": { "hero_xp": 150, "tickets": 1 } },
+    { "id": "g_stage20", "title_zh": "探险第 20 关", "desc_zh": "通过探险第 20 关。", "metric": "exploration_stage", "target": 20, "reward": { "hero_xp": 300, "tickets": 2 } },
+    { "id": "g_research3", "title_zh": "研究 3 级", "desc_zh": "累计完成 3 级研究。", "metric": "research_levels", "target": 3, "reward": { "wood": 80, "metal": 20 } },
+    { "id": "g_research10", "title_zh": "研究 10 级", "desc_zh": "累计完成 10 级研究。", "metric": "research_levels", "target": 10, "reward": { "wood": 200, "metal": 60, "tickets": 1 } },
+    { "id": "g_survivors6", "title_zh": "幸存者 6 人", "desc_zh": "营地拥有 6 名幸存者。", "metric": "survivor_count", "target": 6, "reward": { "food": 80 } },
+    { "id": "g_heroes5", "title_zh": "英雄 5 名", "desc_zh": "拥有 5 名英雄。", "metric": "owned_heroes", "target": 5, "reward": { "tickets": 1, "hero_xp": 100 } }
+  ]
+}

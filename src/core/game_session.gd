@@ -6,12 +6,17 @@ const CITY_SCENE := "res://scenes/city.tscn"
 const HEROES_SCENE := "res://scenes/heroes.tscn"
 const TROOPS_SCENE := "res://scenes/troops.tscn"
 const WORLD_SCENE := "res://scenes/world_map.tscn"
+const RESEARCH_SCENE := "res://scenes/research.tscn"
+const QUESTS_SCENE := "res://scenes/quests.tscn"
 
 var active: bool = false
 var sim: CitySim = null
 var heroes: HeroRoster = null
 var troops: TroopForce = null
 var world: MarchSystem = null
+var research: ResearchLab = null
+var quests: QuestBoard = null
+var quest_tab: String = "chapter"
 var hero_tab: String = "heroes"
 var loaded_from_save: bool = false
 var last_save_ok: bool = true
@@ -39,7 +44,12 @@ func start_new_game() -> void:
 	troops.setup_new_game()
 	world = MarchSystem.new()
 	world.setup_new_game()
+	research = ResearchLab.new()
+	research.setup_new_game()
+	quests = QuestBoard.new()
+	quests.setup_new_game()
 	_connect_phase4_logs()
+	_connect_phase5()
 	loaded_from_save = false
 	active = true
 	GameClock.start()
@@ -78,6 +88,10 @@ func save_game() -> bool:
 		data["troops"] = troops.to_dict()
 	if world != null:
 		data["world"] = world.to_dict()
+	if research != null:
+		data["research"] = research.to_dict()
+	if quests != null:
+		data["quests"] = quests.to_dict()
 	last_save_ok = SaveManager.write_save(data)
 	return last_save_ok
 
@@ -102,7 +116,14 @@ func load_game() -> bool:
 	world = MarchSystem.new()
 	var world_data: Variant = data.get("world", {})
 	world.from_dict(world_data if typeof(world_data) == TYPE_DICTIONARY else {})
+	research = ResearchLab.new()
+	var research_data: Variant = data.get("research", {})
+	research.from_dict(research_data if typeof(research_data) == TYPE_DICTIONARY else {})
+	quests = QuestBoard.new()
+	var quest_data: Variant = data.get("quests", {})
+	quests.from_dict(quest_data if typeof(quest_data) == TYPE_DICTIONARY else {})
 	_connect_phase4_logs()
+	_connect_phase5()
 	var saved_at := int(data.get("saved_at_unix", 0))
 	if saved_at > 0:
 		heroes.add_offline_seconds(float(int(Time.get_unix_time_from_system()) - saved_at))
@@ -124,6 +145,10 @@ func _on_time_advanced(_sim_seconds: float, delta_sim: float) -> void:
 		troops.tick(delta_sim, rest_level)
 	if world != null:
 		world.tick(delta_sim, troops, heroes, sim)
+	if research != null:
+		research.tick(delta_sim)
+	if quests != null:
+		quests.tick()
 
 
 func open_heroes(tab: String = "heroes") -> void:
@@ -146,6 +171,21 @@ func open_world_map() -> void:
 		return
 	save_game()
 	_go_to(WORLD_SCENE)
+
+
+func open_research() -> void:
+	if not active or research == null:
+		return
+	save_game()
+	_go_to(RESEARCH_SCENE)
+
+
+func open_quests(tab: String = "chapter") -> void:
+	if not active or quests == null:
+		return
+	quest_tab = tab
+	save_game()
+	_go_to(QUESTS_SCENE)
 
 
 func return_to_city() -> void:
@@ -180,6 +220,78 @@ func _connect_phase4_logs() -> void:
 		troops.log_message.connect(_forward_log)
 	if world != null and not world.log_message.is_connected(_forward_log):
 		world.log_message.connect(_forward_log)
+
+
+func _connect_phase5() -> void:
+	if research != null and not research.log_message.is_connected(_forward_log):
+		research.log_message.connect(_forward_log)
+	if quests != null and not quests.log_message.is_connected(_forward_log):
+		quests.log_message.connect(_forward_log)
+	if quests == null:
+		return
+	if sim != null:
+		if not sim.building_finished.is_connected(_on_building_finished):
+			sim.building_finished.connect(_on_building_finished)
+		if not sim.survivor_recruited.is_connected(_on_survivor_recruited):
+			sim.survivor_recruited.connect(_on_survivor_recruited)
+	if troops != null and not troops.troops_trained.is_connected(_on_troops_trained):
+		troops.troops_trained.connect(_on_troops_trained)
+	if world != null and not world.march_finished.is_connected(_on_march_finished):
+		world.march_finished.connect(_on_march_finished)
+	if heroes != null:
+		if not heroes.hero_recruited.is_connected(_on_hero_recruited):
+			heroes.hero_recruited.connect(_on_hero_recruited)
+		if not heroes.idle_claimed.is_connected(_on_idle_claimed):
+			heroes.idle_claimed.connect(_on_idle_claimed)
+		if not heroes.stage_cleared.is_connected(_on_stage_cleared):
+			heroes.stage_cleared.connect(_on_stage_cleared)
+	if research != null and not research.research_completed.is_connected(_on_research_completed):
+		research.research_completed.connect(_on_research_completed)
+
+
+func _on_building_finished(_building_id: String, _level: int, _was_built: bool) -> void:
+	if quests != null:
+		quests.add_counter("upgrades")
+
+
+func _on_survivor_recruited() -> void:
+	if quests != null:
+		quests.add_counter("survivors_recruited")
+
+
+func _on_troops_trained(count: int) -> void:
+	if quests != null:
+		quests.add_counter("troops_trained", count)
+
+
+func _on_march_finished(kind: String, victory: bool) -> void:
+	if quests == null:
+		return
+	if kind == "beast":
+		if victory:
+			quests.add_counter("beast_wins")
+	else:
+		quests.add_counter("gathers")
+
+
+func _on_hero_recruited() -> void:
+	if quests != null:
+		quests.add_counter("hero_recruits")
+
+
+func _on_idle_claimed() -> void:
+	if quests != null:
+		quests.add_counter("idle_claims")
+
+
+func _on_stage_cleared(_stage: int) -> void:
+	if quests != null:
+		quests.add_counter("stages_cleared")
+
+
+func _on_research_completed(_tech_id: String, _level: int) -> void:
+	if quests != null:
+		quests.add_counter("research_levels")
 
 
 func _forward_log(text: String) -> void:

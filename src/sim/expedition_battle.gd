@@ -89,7 +89,7 @@ static func _build_side(composition: Dictionary, cfg: Dictionary, bonuses: Dicti
 		var attack := float(tier_def.get("attack", 10)) * (1.0 + float(bonuses.get("attack_mult", 0.0)))
 		var defense := float(tier_def.get("defense", 8)) * (1.0 + float(bonuses.get("defense_mult", 0.0)))
 		var lethality := float(tier_def.get("lethality", 5)) * (1.0 + float(bonuses.get("lethality_mult", 0.0)))
-		var hp := float(tier_def.get("hp", 40))
+		var hp := float(tier_def.get("hp", 40)) * (1.0 + float(bonuses.get("hp_mult", 0.0)))
 		units[str(key)] = {
 			"key": str(key),
 			"troop_class": parts[0],
