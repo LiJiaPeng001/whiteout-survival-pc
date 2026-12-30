@@ -18,23 +18,26 @@ func _ready() -> void:
 	status_label.text = "已找到存档，可以继续游戏。" if SaveManager.has_save() else "还没有存档。"
 	settings_panel.visible = false
 	confirm_panel.visible = false
-
-	resolution_option.clear()
-	for res in SettingsManager.RESOLUTIONS:
-		resolution_option.add_item("%d × %d" % [res.x, res.y])
-	var current := SettingsManager.RESOLUTIONS.find(SettingsManager.resolution)
-	resolution_option.select(maxi(current, 0))
-	fullscreen_check.button_pressed = SettingsManager.fullscreen
+	if SaveManager.has_save():
+		# Probe the save so a damaged file is reported before the player clicks continue.
+		SaveManager.read_save()
+		if not SaveManager.last_load_error.is_empty() and not SaveManager.loaded_from_backup:
+			status_label.text = SaveManager.last_load_error + "可以开始新游戏，损坏的文件会被保留。"
+			continue_button.disabled = true
+		elif SaveManager.loaded_from_backup:
+			status_label.text = SaveManager.last_load_error
+	if not SettingsManager.load_warning.is_empty():
+		status_label.text = SettingsManager.load_warning
+	if not DataLoader.load_errors.is_empty():
+		status_label.text = "游戏数据加载失败，请重新安装游戏。"
 
 	continue_button.pressed.connect(_on_continue)
 	new_game_button.pressed.connect(_on_new_game)
-	settings_button.pressed.connect(func() -> void: settings_panel.visible = true)
+	settings_button.pressed.connect(func() -> void: DesktopShell.open_settings())
 	quit_button.pressed.connect(_on_quit)
 	%SettingsCloseButton.pressed.connect(func() -> void: settings_panel.visible = false)
 	%ConfirmYesButton.pressed.connect(_start_new_game)
 	%ConfirmNoButton.pressed.connect(func() -> void: confirm_panel.visible = false)
-	resolution_option.item_selected.connect(_on_resolution_selected)
-	fullscreen_check.toggled.connect(func(on: bool) -> void: SettingsManager.set_fullscreen(on))
 
 	if continue_button.disabled:
 		new_game_button.grab_focus()
@@ -44,7 +47,8 @@ func _ready() -> void:
 
 func _on_continue() -> void:
 	if not GameSession.continue_game():
-		status_label.text = "存档读取失败，请开始新游戏。"
+		var reason := SaveManager.last_load_error
+		status_label.text = (reason if not reason.is_empty() else "存档读取失败。") + "请开始新游戏。"
 		continue_button.disabled = true
 
 
@@ -58,11 +62,6 @@ func _on_new_game() -> void:
 func _start_new_game() -> void:
 	confirm_panel.visible = false
 	GameSession.start_new_game()
-
-
-func _on_resolution_selected(index: int) -> void:
-	if index >= 0 and index < SettingsManager.RESOLUTIONS.size():
-		SettingsManager.set_resolution(SettingsManager.RESOLUTIONS[index])
 
 
 func _on_quit() -> void:

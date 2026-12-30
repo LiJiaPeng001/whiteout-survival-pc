@@ -35,6 +35,9 @@ var _quest_tracker: PanelContainer
 var _quest_tracker_box: VBoxContainer
 var _research_button: Button
 var _tracker_signature := ""
+var _detail_signature := ""
+var _guide: TutorialPanel
+var _guide_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -58,8 +61,13 @@ func _ready() -> void:
 	_add_hero_buttons()
 	_setup_quest_tracker()
 	_setup_research_button()
+	_setup_tooltips()
+	_setup_guide()
 	_connect_sim()
 	_refresh_all()
+	if not GameSession.pending_notice.is_empty():
+		save_status.text = GameSession.pending_notice
+		GameSession.pending_notice = ""
 
 
 func _process(_delta: float) -> void:
@@ -70,23 +78,170 @@ func _process(_delta: float) -> void:
 	if city_map.has_method("refresh") and GameSession.sim != null:
 		city_map.refresh(GameSession.sim)
 	if detail_panel.visible and not _selected_uid.is_empty():
-		_populate_detail(_selected_uid)
+		var signature := _compute_detail_signature(_selected_uid)
+		if signature != _detail_signature:
+			_populate_detail(_selected_uid)
 	_refresh_quest_tracker()
 	_refresh_quest_button()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		if detail_panel.visible:
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo or DesktopShell.is_settings_open():
+		return
+	# Handled here rather than in _unhandled_input so Tab and Space are not
+	# swallowed by UI focus navigation or a focused button.
+	if key.keycode == KEY_SPACE:
+		GameClock.toggle_pause()
+	elif key.keycode == KEY_TAB:
+		GameClock.cycle_speed()
+	elif key.keycode == KEY_ESCAPE:
+		if _guide != null and _guide.visible:
+			_close_guide()
+		elif detail_panel.visible:
 			_hide_detail()
 		else:
 			GameSession.return_to_menu()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		var key := event as InputEventKey
-		if key.keycode == KEY_SPACE:
-			GameClock.toggle_pause()
-		elif key.keycode == KEY_TAB:
-			GameClock.cycle_speed()
+	elif key.keycode == KEY_HOME:
+		if city_map.has_method("reset_view"):
+			city_map.reset_view()
+	elif key.keycode == KEY_EQUAL or key.keycode == KEY_KP_ADD:
+		city_map.zoom_center(1.12)
+	elif key.keycode == KEY_MINUS or key.keycode == KEY_KP_SUBTRACT:
+		city_map.zoom_center(1.0 / 1.12)
+	else:
+		match key.keycode:
+			KEY_H:
+				GameSession.open_heroes("heroes")
+			KEY_G:
+				GameSession.open_heroes("recruit")
+			KEY_E:
+				GameSession.open_heroes("exploration")
+			KEY_T:
+				GameSession.open_troops()
+			KEY_W:
+				GameSession.open_world_map()
+			KEY_R:
+				GameSession.open_research()
+			KEY_Q:
+				GameSession.open_quests("chapter")
+			_:
+				return
+	# Opening another screen frees this scene, so the viewport may be gone.
+	var viewport := get_viewport()
+	if viewport != null:
+		viewport.set_input_as_handled()
+
+
+func _setup_tooltips() -> void:
+	pause_button.tooltip_text = "暂停 / 继续（空格）"
+	speed_button.tooltip_text = "切换速度（Tab）"
+	%SaveButton.tooltip_text = "保存游戏（F5 或 Cmd/Ctrl+S）"
+	%MenuButton.tooltip_text = "返回主菜单（Esc）"
+	var tips := {
+		"heroes": "英雄（H）", "recruit": "招募（G）", "exploration": "探险（E）",
+		"troops": "部队（T）", "world": "世界地图（W）", "research": "研习（R）", "quests": "任务（Q）",
+	}
+	var row := pause_button.get_parent()
+	for child in row.get_children():
+		if child is Button and str(child.name).begins_with("Open_"):
+			var key := str(child.name).trim_prefix("Open_")
+			if tips.has(key):
+				(child as Button).tooltip_text = str(tips[key])
+	for b in row.get_children():
+		if b is Button:
+			(b as Control).focus_mode = Control.FOCUS_NONE
+
+
+func _setup_guide() -> void:
+	var row := pause_button.get_parent()
+	var help := Button.new()
+	help.name = "GuideButton"
+	help.text = "引导"
+	help.tooltip_text = "新手引导（F1）"
+	help.custom_minimum_size = Vector2(64, 36)
+	help.focus_mode = Control.FOCUS_NONE
+	help.pressed.connect(_open_guide)
+	row.add_child(help)
+	row.move_child(help, %SaveButton.get_index())
+	var settings := Button.new()
+	settings.name = "SettingsButton"
+	settings.text = "设置"
+	settings.tooltip_text = "设置（F2）"
+	settings.custom_minimum_size = Vector2(64, 36)
+	settings.focus_mode = Control.FOCUS_NONE
+	settings.pressed.connect(func() -> void: DesktopShell.open_settings())
+	row.add_child(settings)
+	row.move_child(settings, %SaveButton.get_index())
+
+	_guide_layer = CanvasLayer.new()
+	_guide_layer.layer = 20
+	add_child(_guide_layer)
+	_guide = TutorialPanel.new()
+	_guide.name = "TutorialPanel"
+	_guide_layer.add_child(_guide)
+	_guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_guide.offset_left = 24
+	_guide.offset_bottom = -130
+	_guide.offset_top = -130
+	_guide.finished.connect(_close_guide)
+	_guide.step_changed.connect(_on_guide_step)
+	_guide.visible = false
+	if not GameSession.guide_requested.is_connected(_open_guide):
+		GameSession.guide_requested.connect(_open_guide)
+	if GameSession.guide_pending:
+		GameSession.guide_pending = false
+		_open_guide()
+	elif not bool(GameSession.tutorial.get("done", false)):
+		_guide.show_step(int(GameSession.tutorial.get("step", 0)))
+		_guide.visible = true
+
+
+func _open_guide() -> void:
+	if _guide == null:
+		return
+	var start := 0 if bool(GameSession.tutorial.get("done", false)) else int(GameSession.tutorial.get("step", 0))
+	_guide.show_step(start)
+	_guide.visible = true
+
+
+func _close_guide() -> void:
+	if _guide == null:
+		return
+	_guide.visible = false
+	GameSession.tutorial = {"done": true, "step": _guide.step}
+	GameSession.save_game()
+
+
+func _on_guide_step(step: int) -> void:
+	if not bool(GameSession.tutorial.get("done", false)):
+		GameSession.tutorial["step"] = step
+	var uid := _guide.focus_building()
+	if not uid.is_empty() and city_map.has_method("focus_building"):
+		city_map.focus_building(uid)
+		_on_building_selected(uid)
+
+
+func _compute_detail_signature(uid: String) -> String:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return ""
+	var parts: PackedStringArray = [uid, str(sim.hearth_on), str(sim.hearth_max_power)]
+	var b := sim.get_building(uid)
+	parts.append(str(b.get("level", 0)))
+	parts.append(str(b.get("built", false)))
+	parts.append("%.0f" % float(b.get("upgrade_remaining", 0.0)))
+	var gate := sim.can_upgrade(uid)
+	parts.append(str(gate.get("ok", false)))
+	parts.append(str(gate.get("reason", "")))
+	for rid in ["food", "wood", "fuel", "metal"]:
+		parts.append("%.0f" % float(sim.resources.get(rid, 0.0)))
+	for s in sim.survivors:
+		parts.append("%s:%s:%s" % [str(s.get("uid", "")), str(s.get("state", "")), str(s.get("assigned_building", ""))])
+	return "|".join(parts)
 
 
 func _connect_sim() -> void:
@@ -197,6 +352,7 @@ func _refresh_weather_visuals() -> void:
 
 func _on_building_selected(uid: String) -> void:
 	_selected_uid = uid
+	_detail_signature = ""
 	detail_panel.visible = true
 	if city_map.has_method("set_selected"):
 		city_map.set_selected(uid)
@@ -214,6 +370,7 @@ func _populate_detail(uid: String) -> void:
 	var sim: CitySim = GameSession.sim
 	if sim == null:
 		return
+	_detail_signature = _compute_detail_signature(uid)
 	var b := sim.get_building(uid)
 	var def := sim.get_building_def(str(b.get("id", uid)))
 	var name_zh := str(def.get("name_zh", uid))

@@ -20,6 +20,14 @@ var quest_tab: String = "chapter"
 var hero_tab: String = "heroes"
 var loaded_from_save: bool = false
 var last_save_ok: bool = true
+## Beginner guidance progress: {"done": bool, "step": int}. Older saves count as done.
+var tutorial: Dictionary = {"done": false, "step": 0}
+## Set when F1 is pressed outside the city, so the city opens the guide.
+var guide_pending: bool = false
+## Chinese notice shown once in the city, e.g. when a backup save was used.
+var pending_notice: String = ""
+
+signal guide_requested
 
 var resources: Dictionary:
 	get:
@@ -50,8 +58,10 @@ func start_new_game() -> void:
 	quests.setup_new_game()
 	_connect_phase4_logs()
 	_connect_phase5()
+	tutorial = {"done": false, "step": 0}
 	loaded_from_save = false
 	active = true
+	SaveManager.quarantine_broken_save()
 	GameClock.start()
 	save_game()
 	_go_to(CITY_SCENE)
@@ -92,6 +102,7 @@ func save_game() -> bool:
 		data["research"] = research.to_dict()
 	if quests != null:
 		data["quests"] = quests.to_dict()
+	data["tutorial"] = tutorial.duplicate(true)
 	last_save_ok = SaveManager.write_save(data)
 	return last_save_ok
 
@@ -124,6 +135,13 @@ func load_game() -> bool:
 	quests.from_dict(quest_data if typeof(quest_data) == TYPE_DICTIONARY else {})
 	_connect_phase4_logs()
 	_connect_phase5()
+	var tutorial_data: Variant = data.get("tutorial", null)
+	if typeof(tutorial_data) == TYPE_DICTIONARY:
+		tutorial = {"done": bool(tutorial_data.get("done", false)), "step": int(tutorial_data.get("step", 0))}
+	else:
+		tutorial = {"done": true, "step": 0}
+	if SaveManager.loaded_from_backup:
+		pending_notice = SaveManager.last_load_error
 	var saved_at := int(data.get("saved_at_unix", 0))
 	if saved_at > 0:
 		heroes.add_offline_seconds(float(int(Time.get_unix_time_from_system()) - saved_at))

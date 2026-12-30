@@ -2,6 +2,8 @@ extends Control
 ## A single top-down building marker on the city map.
 
 signal selected(building_uid: String)
+## Pan, drag and wheel events, converted to city-map coordinates.
+signal camera_input(event: InputEvent)
 
 var building_uid: String = ""
 var building_id: String = ""
@@ -14,7 +16,10 @@ var _selected: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	gui_input.connect(_on_gui_input)
+	mouse_entered.connect(func() -> void: _set_hover(true))
+	mouse_exited.connect(func() -> void: _set_hover(false))
 	_border = ColorRect.new()
 	_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_border.color = Color(0.15, 0.2, 0.28, 0.95)
@@ -54,8 +59,9 @@ func _ready() -> void:
 func setup(uid: String, def: Dictionary, pixel_size: Vector2) -> void:
 	building_uid = uid
 	building_id = str(def.get("id", uid))
-	custom_minimum_size = pixel_size
+	custom_minimum_size = Vector2.ZERO
 	size = pixel_size
+	tooltip_text = "点击查看%s" % str(def.get("name_zh", uid))
 	_fill.color = Color(str(def.get("color", "#7a8699")))
 	_title.text = str(def.get("name_zh", uid))
 	refresh(null)
@@ -112,8 +118,35 @@ func set_selected(value: bool) -> void:
 	_border.color = Color(0.95, 0.82, 0.35, 1.0) if _selected else Color(0.15, 0.2, 0.28, 0.95)
 
 
+func _set_hover(on: bool) -> void:
+	if _selected:
+		return
+	_border.color = Color(0.62, 0.76, 0.95, 1.0) if on else Color(0.15, 0.2, 0.28, 0.95)
+
+
+func set_zoom(zoom: float) -> void:
+	if _title == null:
+		return
+	_title.add_theme_font_size_override("font_size", int(clampf(15.0 * zoom, 10.0, 22.0)))
+	_subtitle.add_theme_font_size_override("font_size", int(clampf(12.0 * zoom, 9.0, 18.0)))
+	_title.visible = zoom >= 0.7
+	_subtitle.visible = zoom >= 0.8
+
+
+func _forward_camera_event(event: InputEvent) -> void:
+	var copy := event.duplicate()
+	if copy is InputEventMouse:
+		(copy as InputEventMouse).position += position
+	camera_input.emit(copy)
+	accept_event()
+
+
 func _on_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			selected.emit(building_uid)
+		elif mb.button_index != MOUSE_BUTTON_LEFT:
+			_forward_camera_event(event)
+	elif event is InputEventMouseMotion:
+		_forward_camera_event(event)

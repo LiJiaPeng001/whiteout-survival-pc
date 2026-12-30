@@ -22,6 +22,9 @@ Open this folder in Godot 4 and press Run, or from a terminal:
 
 - Main menu: 继续游戏 / 新游戏 / 设置 / 退出
 - City: click buildings on the 2D top-down map; Space pause, Tab speed, Esc menu
+- Mouse: wheel zooms the city map, right or middle drag pans, hover highlights buildings
+- Shortcuts: H heroes, G recruit, E exploration, T troops, W world map, R research, Q quests
+- F1 guide, F2 settings, F5 or Cmd/Ctrl+S save, F11 or Alt+Enter fullscreen, Home reset city view, + / - zoom
 - City top bar: 英雄 / 招募 / 探险 / 部队 / 世界 / 研习 / 任务
 - Research (研习所): three trees 发展 / 经济 / 战斗; one research at a time; tech level cannot exceed the study hall level
 - Quests: 章节任务, 每日任务 (reset each in-game day), 成长目标; the city shows a short-term tracker
@@ -35,7 +38,9 @@ Open this folder in Godot 4 and press Run, or from a terminal:
 ## Saves
 
 - Game save: `user://saves/slot_1.json` (save version 2; phase 3/4/5 add optional sections, older saves load with defaults)
-- Settings: `user://settings.json`
+- Settings: `user://settings.json` (resolution, fullscreen, master/music/sfx volume)
+- Backup of the previous good save: `user://saves/slot_1.backup.json`; a damaged save is loaded from it, or kept as `slot_1.broken.json` when a new game starts
+- Beginner guide progress is stored in the save under `tutorial`; saves from earlier phases load with the guide marked done
 
 On macOS `user://` is `~/Library/Application Support/Godot/app_userdata/Frosthold/`.
 
@@ -51,9 +56,27 @@ $G --headless --path . res://tests/phase4_boot.tscn
 $G --path . res://tests/phase4_visual_boot.tscn
 $G --headless --path . res://tests/phase5_boot.tscn
 $G --path . res://tests/phase5_visual_boot.tscn
+$G --headless --path . res://tests/phase6_boot.tscn
+$G --path . res://tests/phase6_visual_boot.tscn
 ```
 
 ## Scope
 
 Single-player only. Alliance, rallies, reinforcements, alliance events and
 attacks on other players are out of scope for now.
+
+## Export
+
+Export templates for Godot 4.8 must be installed. Builds are written to `export/`
+(ignored by git):
+
+```sh
+$G --headless --path . --export-release "macOS" export/macos/Frosthold.zip
+$G --headless --path . --export-release "Windows Desktop" export/windows/Frosthold.exe
+```
+
+## Audio
+
+All sound is synthesized in code at startup (`src/core/audio_manager.gd`):
+button clicks, confirm/back tones and a quiet wind ambience. No third-party
+audio files are used.

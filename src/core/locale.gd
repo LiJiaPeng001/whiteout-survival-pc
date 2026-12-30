@@ -15,7 +15,9 @@ func _ready() -> void:
 func load_csv() -> void:
 	_strings.clear()
 	if not FileAccess.file_exists(CSV_PATH):
-		push_error("Missing localization file: %s" % CSV_PATH)
+		# In exported builds the CSV is compiled into .translation files, so the
+		# source file is absent. Nothing reads this table yet; do not report an error.
+		return
 		return
 	var file := FileAccess.open(CSV_PATH, FileAccess.READ)
 	var header := file.get_csv_line()

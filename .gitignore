@@ -6,7 +6,4 @@
 .DS_Store
 
 # Exports
-export/*.app
-export/*.exe
-export/*.zip
-export/*.dmg
+export/

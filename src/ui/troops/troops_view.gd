@@ -29,6 +29,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if DesktopShell.is_settings_open():
+		return
 	if event.is_action_pressed("ui_cancel"):
 		GameSession.return_to_city()
 

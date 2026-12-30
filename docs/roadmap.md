@@ -5,6 +5,6 @@
 - Phase 3: heroes (three troop classes, rarity, level, stars, exploration skills), simplified recruitment, exploration (5-hero formation with front/back rows, auto battle, stage progression, idle rewards). Implemented.
 - Phase 4: troops, expeditions, world map (solo gathering and monsters). Implemented.
 - Phase 5: research (study hall, development/economy/battle trees), chapter quests, daily quests, growth goals, early pacing. Implemented.
-- Phase 6: polish and desktop export.
+- Phase 6: beginner guide, settings (volume, resolution, fullscreen, shortcut list), keyboard/mouse improvements, generated sound, save backup and error handling, macOS and Windows export. Implemented.
 
 Out of scope for now: alliance and other team gameplay, attacking other players, monetization, mid/late-game systems.

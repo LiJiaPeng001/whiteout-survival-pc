@@ -20,6 +20,8 @@ DataLoader="*res://src/core/data_loader.gd"
 SettingsManager="*res://src/core/settings_manager.gd"
 SaveManager="*res://src/core/save_manager.gd"
 GameSession="*res://src/core/game_session.gd"
+AudioManager="*res://src/core/audio_manager.gd"
+DesktopShell="*res://src/core/desktop_shell.gd"
 
 [display]
 
