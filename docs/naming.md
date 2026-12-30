@@ -1,7 +1,7 @@
 # Naming (provisional)
 
-All names below are placeholders chosen for phase 1. They are not final and
-should be confirmed before later phases rely on them.
+All names below are placeholders. They are not final and should be confirmed
+before later phases rely on them.
 
 | Role | id | Provisional Chinese | English |
 | --- | --- | --- | --- |
@@ -14,10 +14,25 @@ should be confirmed before later phases rely on them.
 | Fuel production | fuel_pit | 燃料坑 | Fuel Pit |
 | Metal production | ore_pit | 矿坑 | Ore Pit |
 | Food production | hunting_lodge | 狩猎屋 | Hunting Lodge |
+| March capacity | march_hall | 行军厅 | March Hall |
+| Infantry barracks | shield_barracks | 盾营 | Shield Barracks |
+| Lancer barracks | spear_barracks | 矛营 | Spear Barracks |
+| Marksman barracks | bow_barracks | 弓营 | Bow Barracks |
+| Troop infirmary | rest_ward | 归息所 | Rest Ward |
 | Resource | food | 食物 | Food |
 | Resource | wood | 木材 | Wood |
 | Resource | fuel | 燃料 | Fuel |
 | Resource | metal | 金属 | Metal |
+
+## Troop tiers (provisional)
+
+| id | Chinese | Unlock hearth |
+| --- | --- | --- |
+| t1 | 新兵 | 1 |
+| t2 | 戍卫 | 3 |
+| t3 | 精锐 | 5 |
+
+Counters: 步兵克枪骑兵，枪骑兵克射手，射手克步兵.
 
 ## Phase 3 heroes (provisional)
 

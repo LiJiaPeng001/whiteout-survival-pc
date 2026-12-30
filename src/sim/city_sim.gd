@@ -720,9 +720,9 @@ func _tick_production(delta_sim: float) -> void:
 
 
 func _recompute_storage_and_rates(_delta_sim: float) -> void:
+	# Keep overflow from marches/rewards; production already stops at cap.
 	for rid in resources.keys():
-		var cap := get_storage_cap(str(rid))
-		resources[rid] = clampf(float(resources[rid]), 0.0, cap)
+		resources[rid] = maxf(0.0, float(resources[rid]))
 
 
 func _push_log(text: String) -> void:

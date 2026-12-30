@@ -1,5 +1,5 @@
 {
-  "_comment": "Original provisional definitions for Frosthold phase 2. Numbers are not copied from any existing game.",
+  "_comment": "Building definitions for Frosthold. Phase 4 adds military buildings with original names.",
   "buildings": [
     {
       "id": "hearth",
@@ -8,8 +8,14 @@
       "category": "core",
       "max_level": 30,
       "unlock_core_level": 1,
-      "map_pos": [0, 0],
-      "map_size": [2, 2],
+      "map_pos": [
+        0,
+        0
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#e07a3a",
       "unique": true,
       "starts_built": true,
@@ -33,8 +39,14 @@
       "category": "survivor",
       "max_level": 30,
       "unlock_core_level": 1,
-      "map_pos": [-4, -2],
-      "map_size": [2, 2],
+      "map_pos": [
+        -4,
+        -2
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#8b6b4a",
       "unique": true,
       "starts_built": true,
@@ -56,15 +68,21 @@
       "category": "survivor",
       "max_level": 30,
       "unlock_core_level": 1,
-      "map_pos": [3, -2],
-      "map_size": [2, 1],
+      "map_pos": [
+        3,
+        -2
+      ],
+      "map_size": [
+        2,
+        1
+      ],
       "color": "#c45c5c",
       "unique": true,
       "starts_built": true,
       "start_level": 1,
       "cook_slots_base": 1,
       "cook_slots_per_level": 1,
-      "food_efficiency_base": 1.0,
+      "food_efficiency_base": 1,
       "food_efficiency_per_level": 0.05,
       "upgrade_base_seconds": 25,
       "upgrade_seconds_per_level": 18,
@@ -81,8 +99,14 @@
       "category": "survivor",
       "max_level": 30,
       "unlock_core_level": 2,
-      "map_pos": [-4, 2],
-      "map_size": [2, 1],
+      "map_pos": [
+        -4,
+        2
+      ],
+      "map_size": [
+        2,
+        1
+      ],
       "color": "#6aae7a",
       "unique": true,
       "starts_built": false,
@@ -107,8 +131,14 @@
       "max_level": 30,
       "unlock_core_level": 1,
       "produces": "wood",
-      "map_pos": [3, 2],
-      "map_size": [2, 2],
+      "map_pos": [
+        3,
+        2
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#c89b6d",
       "unique": true,
       "starts_built": true,
@@ -135,8 +165,14 @@
       "max_level": 30,
       "unlock_core_level": 2,
       "produces": "fuel",
-      "map_pos": [0, 4],
-      "map_size": [2, 2],
+      "map_pos": [
+        0,
+        4
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#5a7a9a",
       "unique": true,
       "starts_built": false,
@@ -163,8 +199,14 @@
       "max_level": 30,
       "unlock_core_level": 3,
       "produces": "metal",
-      "map_pos": [-1, -5],
-      "map_size": [2, 2],
+      "map_pos": [
+        -1,
+        -5
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#9aa4b2",
       "unique": true,
       "starts_built": false,
@@ -191,8 +233,14 @@
       "max_level": 30,
       "unlock_core_level": 1,
       "produces": "food",
-      "map_pos": [5, 0],
-      "map_size": [2, 2],
+      "map_pos": [
+        5,
+        0
+      ],
+      "map_size": [
+        2,
+        2
+      ],
       "color": "#f2b35c",
       "unique": true,
       "starts_built": true,
@@ -210,6 +258,144 @@
       "cost_fuel_base": 10,
       "cost_metal_base": 0,
       "cost_metal_from_level": 3
+    },
+    {
+      "id": "march_hall",
+      "name_zh": "行军厅",
+      "name_en": "March Hall",
+      "category": "military",
+      "max_level": 20,
+      "unlock_core_level": 1,
+      "map_pos": [
+        -6,
+        -4
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#6a7f9a",
+      "unique": true,
+      "starts_built": true,
+      "start_level": 1,
+      "upgrade_base_seconds": 25,
+      "upgrade_seconds_per_level": 18,
+      "cost_wood_base": 50,
+      "cost_food_base": 30,
+      "cost_fuel_base": 10,
+      "cost_metal_base": 10,
+      "cost_metal_from_level": 2
+    },
+    {
+      "id": "shield_barracks",
+      "name_zh": "盾营",
+      "name_en": "Shield Barracks",
+      "category": "military",
+      "max_level": 20,
+      "unlock_core_level": 1,
+      "map_pos": [
+        -6,
+        0
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#5f86b8",
+      "unique": true,
+      "starts_built": true,
+      "start_level": 1,
+      "troop_class": "infantry",
+      "upgrade_base_seconds": 22,
+      "upgrade_seconds_per_level": 16,
+      "cost_wood_base": 40,
+      "cost_food_base": 35,
+      "cost_fuel_base": 8,
+      "cost_metal_base": 12,
+      "cost_metal_from_level": 2
+    },
+    {
+      "id": "spear_barracks",
+      "name_zh": "矛营",
+      "name_en": "Spear Barracks",
+      "category": "military",
+      "max_level": 20,
+      "unlock_core_level": 1,
+      "map_pos": [
+        -6,
+        3
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#b8835f",
+      "unique": true,
+      "starts_built": true,
+      "start_level": 1,
+      "troop_class": "lancer",
+      "upgrade_base_seconds": 22,
+      "upgrade_seconds_per_level": 16,
+      "cost_wood_base": 40,
+      "cost_food_base": 35,
+      "cost_fuel_base": 8,
+      "cost_metal_base": 12,
+      "cost_metal_from_level": 2
+    },
+    {
+      "id": "bow_barracks",
+      "name_zh": "弓营",
+      "name_en": "Bow Barracks",
+      "category": "military",
+      "max_level": 20,
+      "unlock_core_level": 1,
+      "map_pos": [
+        6,
+        -3
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#6fad6a",
+      "unique": true,
+      "starts_built": true,
+      "start_level": 1,
+      "troop_class": "marksman",
+      "upgrade_base_seconds": 22,
+      "upgrade_seconds_per_level": 16,
+      "cost_wood_base": 40,
+      "cost_food_base": 35,
+      "cost_fuel_base": 8,
+      "cost_metal_base": 12,
+      "cost_metal_from_level": 2
+    },
+    {
+      "id": "rest_ward",
+      "name_zh": "归息所",
+      "name_en": "Rest Ward",
+      "category": "military",
+      "max_level": 20,
+      "unlock_core_level": 1,
+      "map_pos": [
+        6,
+        2
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#8a6f9a",
+      "unique": true,
+      "starts_built": true,
+      "start_level": 1,
+      "upgrade_base_seconds": 24,
+      "upgrade_seconds_per_level": 17,
+      "cost_wood_base": 45,
+      "cost_food_base": 40,
+      "cost_fuel_base": 10,
+      "cost_metal_base": 8,
+      "cost_metal_from_level": 2
     }
   ]
 }

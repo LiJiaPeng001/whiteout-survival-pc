@@ -1,5 +1,5 @@
 {
-  "_comment": "Original hero, recruitment, exploration and idle-reward definitions for Frosthold phase 3. Names and numbers are original placeholders.",
+  "_comment": "Original hero definitions for Frosthold. Phase 4 adds expedition skills.",
   "classes": {
     "infantry": {
       "name_zh": "步兵",
@@ -120,6 +120,14 @@
           "cooldown": 6,
           "desc_zh": "对前排敌人造成攻击力 160% 的伤害"
         }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "坚盾",
+          "kind": "troop_defense",
+          "power": 0.06,
+          "desc_zh": "全军防御提升"
+        }
       ]
     },
     {
@@ -141,6 +149,14 @@
           "cooldown": 6,
           "desc_zh": "对前排敌人造成攻击力 180% 的伤害"
         }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "破阵",
+          "kind": "troop_attack",
+          "power": 0.06,
+          "desc_zh": "全军攻击提升"
+        }
       ]
     },
     {
@@ -161,6 +177,14 @@
           "power": 1.9,
           "cooldown": 5,
           "desc_zh": "对前排敌人造成攻击力 190% 的伤害"
+        }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "寒息",
+          "kind": "gather_speed",
+          "power": 0.08,
+          "desc_zh": "采集加速"
         }
       ]
     },
@@ -190,6 +214,20 @@
           "cooldown": 8,
           "desc_zh": "对全体敌人造成攻击力 90% 的伤害"
         }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "铁壁",
+          "kind": "troop_defense",
+          "power": 0.08,
+          "desc_zh": "全军防御提升"
+        },
+        {
+          "name_zh": "守望",
+          "kind": "wound_reduce",
+          "power": 0.06,
+          "desc_zh": "减少重伤比例"
+        }
       ]
     },
     {
@@ -217,6 +255,20 @@
           "power": 2.2,
           "cooldown": 6,
           "desc_zh": "对前排敌人造成攻击力 220% 的伤害"
+        }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "寒锋",
+          "kind": "troop_attack",
+          "power": 0.08,
+          "desc_zh": "全军攻击提升"
+        },
+        {
+          "name_zh": "穿甲",
+          "kind": "troop_lethality",
+          "power": 0.07,
+          "desc_zh": "全军杀伤提升"
         }
       ]
     },
@@ -246,6 +298,20 @@
           "cooldown": 8,
           "desc_zh": "对全体敌人造成攻击力 100% 的伤害"
         }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "远弦",
+          "kind": "troop_attack",
+          "power": 0.07,
+          "desc_zh": "全军攻击提升"
+        },
+        {
+          "name_zh": "雪径",
+          "kind": "gather_speed",
+          "power": 0.1,
+          "desc_zh": "采集加速"
+        }
       ]
     },
     {
@@ -273,6 +339,20 @@
           "power": 2.6,
           "cooldown": 6,
           "desc_zh": "对前排敌人造成攻击力 260% 的伤害"
+        }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "北垣",
+          "kind": "troop_defense",
+          "power": 0.1,
+          "desc_zh": "全军防御提升"
+        },
+        {
+          "name_zh": "固垒",
+          "kind": "wound_reduce",
+          "power": 0.1,
+          "desc_zh": "减少重伤比例"
         }
       ]
     },
@@ -302,6 +382,20 @@
           "cooldown": 9,
           "desc_zh": "治疗全体友军，治疗量为攻击力的 120%"
         }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "裂冰",
+          "kind": "troop_attack",
+          "power": 0.1,
+          "desc_zh": "全军攻击提升"
+        },
+        {
+          "name_zh": "冲锋",
+          "kind": "troop_lethality",
+          "power": 0.1,
+          "desc_zh": "全军杀伤提升"
+        }
       ]
     },
     {
@@ -329,6 +423,20 @@
           "power": 1.4,
           "cooldown": 8,
           "desc_zh": "对全体敌人造成攻击力 140% 的伤害"
+        }
+      ],
+      "expedition_skills": [
+        {
+          "name_zh": "长夜",
+          "kind": "troop_attack",
+          "power": 0.09,
+          "desc_zh": "全军攻击提升"
+        },
+        {
+          "name_zh": "归途",
+          "kind": "gather_speed",
+          "power": 0.12,
+          "desc_zh": "采集加速"
         }
       ]
     }

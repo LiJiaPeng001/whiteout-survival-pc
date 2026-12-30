@@ -411,15 +411,27 @@ static func _format_amount(value: float) -> String:
 
 func _add_hero_buttons() -> void:
 	var row := pause_button.get_parent()
-	var entries := [["英雄", "heroes"], ["招募", "recruit"], ["探险", "exploration"]]
+	var entries := [
+		["英雄", "heroes"],
+		["招募", "recruit"],
+		["探险", "exploration"],
+		["部队", "troops"],
+		["世界", "world"],
+	]
 	var index := pause_button.get_index()
 	for entry in entries:
 		var b := Button.new()
 		b.name = "Open_%s" % str(entry[1])
 		b.text = str(entry[0])
-		b.custom_minimum_size = Vector2(88, 36)
-		var tab := str(entry[1])
-		b.pressed.connect(func() -> void: GameSession.open_heroes(tab))
+		b.custom_minimum_size = Vector2(72, 36)
+		var key := str(entry[1])
+		if key == "troops":
+			b.pressed.connect(func() -> void: GameSession.open_troops())
+		elif key == "world":
+			b.pressed.connect(func() -> void: GameSession.open_world_map())
+		else:
+			b.pressed.connect(func() -> void: GameSession.open_heroes(key))
 		row.add_child(b)
 		row.move_child(b, index)
 		index += 1
+

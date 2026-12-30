@@ -1,0 +1,130 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/world_map/world_map_view.gd" id="1"]
+
+[node name="WorldMapView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.09, 0.13, 0.19, 1)
+
+[node name="Root" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = -16.0
+theme_override_constants/separation = 14
+
+[node name="Left" type="VBoxContainer" parent="Root"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Top" type="HBoxContainer" parent="Root/Left"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/Left/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "世界地图"
+theme_override_font_sizes/font_size = 26
+
+[node name="BackButton" type="Button" parent="Root/Left/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "返回城市"
+
+[node name="StatusLabel" type="Label" parent="Root/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "状态"
+
+[node name="MapDraw" type="Control" parent="Root/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 360)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 0
+
+[node name="MarchesLabel" type="Label" parent="Root/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "行军"
+
+[node name="Right" type="VBoxContainer" parent="Root"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NodeList" type="ItemList" parent="Root/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+
+[node name="DetailLabel" type="Label" parent="Root/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "选择目标"
+
+[node name="HeroTitle" type="Label" parent="Root/Right"]
+layout_mode = 2
+text = "远征英雄（最多 3 名）"
+
+[node name="HeroBox" type="HBoxContainer" parent="Root/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HeroButtons" type="HBoxContainer" parent="Root/Right"]
+layout_mode = 2
+
+[node name="AutoButton" type="Button" parent="Root/Right/HeroButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "自动上阵"
+
+[node name="ClearButton" type="Button" parent="Root/Right/HeroButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "清空"
+
+[node name="TroopTitle" type="Label" parent="Root/Right"]
+layout_mode = 2
+text = "出征部队"
+
+[node name="TroopScroll" type="ScrollContainer" parent="Root/Right"]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TroopBox" type="VBoxContainer" parent="Root/Right/TroopScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MarchButton" type="Button" parent="Root/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "出征"
+
+[node name="ReportLabel" type="Label" parent="Root/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "暂无战报"

@@ -1,0 +1,79 @@
+{
+  "_comment": "Original troop tiers, counters and training numbers for Frosthold phase 4. Not copied from any commercial game.",
+  "classes": {
+    "infantry": { "name_zh": "步兵", "barracks_id": "shield_barracks", "color": "#6f9bd1" },
+    "lancer": { "name_zh": "枪骑兵", "barracks_id": "spear_barracks", "color": "#d18f6f" },
+    "marksman": { "name_zh": "射手", "barracks_id": "bow_barracks", "color": "#8fcf8a" }
+  },
+  "counters": {
+    "infantry": "lancer",
+    "lancer": "marksman",
+    "marksman": "infantry"
+  },
+  "counter_attack_mult": 1.35,
+  "counter_defense_mult": 0.8,
+  "tiers": [
+    {
+      "id": "t1",
+      "name_zh": "新兵",
+      "unlock_hearth": 1,
+      "attack": 12,
+      "defense": 8,
+      "lethality": 6,
+      "hp": 40,
+      "train_food": 8,
+      "train_wood": 6,
+      "train_metal": 2,
+      "train_seconds": 4
+    },
+    {
+      "id": "t2",
+      "name_zh": "戍卫",
+      "unlock_hearth": 3,
+      "attack": 22,
+      "defense": 14,
+      "lethality": 12,
+      "hp": 70,
+      "train_food": 16,
+      "train_wood": 12,
+      "train_metal": 8,
+      "train_seconds": 7
+    },
+    {
+      "id": "t3",
+      "name_zh": "精锐",
+      "unlock_hearth": 5,
+      "attack": 38,
+      "defense": 24,
+      "lethality": 20,
+      "hp": 110,
+      "train_food": 28,
+      "train_wood": 20,
+      "train_metal": 16,
+      "train_seconds": 11
+    }
+  ],
+  "training": {
+    "max_queue": 3,
+    "batch_default": 10,
+    "batch_options": [5, 10, 20]
+  },
+  "infirmary": {
+    "capacity_base": 30,
+    "capacity_per_level": 25,
+    "heal_seconds_per_troop": 3.0,
+    "overflow_lost": true
+  },
+  "battle": {
+    "max_rounds": 12,
+    "wound_ratio": 0.55,
+    "base_hit": 0.75,
+    "hero_attack_per_power": 1.0,
+    "hero_defense_per_power": 1.0
+  },
+  "starting": {
+    "infantry_t1": 20,
+    "lancer_t1": 15,
+    "marksman_t1": 15
+  }
+}
