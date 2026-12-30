@@ -405,6 +405,21 @@ func heat_demand() -> float:
 	return demand
 
 
+## Mid-game food and wood bonus from an active hearth. Early levels are unchanged.
+func hearth_production_bonus(resource_id: String = "") -> float:
+	if not hearth_on:
+		return 0.0
+	if resource_id != "" and resource_id not in ["food", "wood"]:
+		return 0.0
+	var def := DataLoader.get_building("hearth")
+	var from_level := int(def.get("production_bonus_from_level", 3))
+	var level := get_hearth_level()
+	if level < from_level:
+		return 0.0
+	var bonus := float(def.get("production_bonus_base", 0.0)) + float(def.get("production_bonus_per_level", 0.0)) * float(level - from_level)
+	return minf(bonus, float(def.get("production_bonus_max", 0.0)))
+
+
 func fuel_burn_rate() -> float:
 	if not hearth_on:
 		return 0.0
@@ -725,7 +740,7 @@ func _tick_production(delta_sim: float) -> void:
 			continue
 		var level := int(b.get("level", 1))
 		var per := float(def.get("output_per_worker", 0.2)) + float(def.get("output_per_level", 0.05)) * float(level - 1)
-		var output_bonus := 1.0 + research_bonus("%s_output" % produces)
+		var output_bonus := 1.0 + research_bonus("%s_output" % produces) + hearth_production_bonus(produces)
 		var amount := per * float(workers) * efficiency * output_bonus * delta_sim
 		var cap := get_storage_cap(produces)
 		var have := float(resources.get(produces, 0.0))

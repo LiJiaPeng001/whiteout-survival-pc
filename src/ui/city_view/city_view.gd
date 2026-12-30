@@ -229,6 +229,9 @@ func _populate_detail(uid: String) -> void:
 			lines.append("状态：%s" % ("开启" if sim.hearth_on else "关闭"))
 			lines.append("供热 %.0f / 需求 %.0f" % [sim.heat_output(), sim.heat_demand()])
 			lines.append("燃料消耗 %.2f/秒" % sim.fuel_burn_rate())
+			var hearth_bonus := sim.hearth_production_bonus()
+			if hearth_bonus > 0.0:
+				lines.append("暖核加成：食物、木材产量 +%.0f%%" % (hearth_bonus * 100.0))
 		var produces := str(def.get("produces", ""))
 		if produces != "":
 			lines.append("产出：%s" % str(DataLoader.get_resource(produces).get("name_zh", produces)))
