@@ -49,11 +49,11 @@ func _fill_options() -> void:
 	train_class.add_item("射手", 2)
 	train_class.set_item_metadata(2, "marksman")
 	train_tier.clear()
-	train_tier.add_item("新兵 T1", 0)
+	train_tier.add_item("1阶 新兵", 0)
 	train_tier.set_item_metadata(0, "t1")
-	train_tier.add_item("戍卫 T2", 1)
+	train_tier.add_item("2阶 戍卫", 1)
 	train_tier.set_item_metadata(1, "t2")
-	train_tier.add_item("精锐 T3", 2)
+	train_tier.add_item("3阶 精锐", 2)
 	train_tier.set_item_metadata(2, "t3")
 	train_count.clear()
 	for n in [5, 10, 20]:
@@ -70,12 +70,12 @@ func _refresh() -> void:
 		return
 	var hearth := sim.get_hearth_level()
 	var rest_level := _level("rest_ward")
-	summary_label.text = "就绪 %d · 伤兵 %d/%d · 暖核 Lv%d · 最高可训 %s" % [
+	summary_label.text = "就绪 %d · 伤兵 %d/%d · 暖核 %d级 · 最高可训 %s" % [
 		troops.total_ready(),
 		troops.total_wounded(),
 		troops.infirmary_capacity(rest_level),
 		hearth,
-		troops.get_tier_name_zh(troops.max_trainable_tier(hearth)),
+		troops.get_tier_label_zh(troops.max_trainable_tier(hearth)),
 	]
 	for child in class_box.get_children():
 		child.queue_free()
@@ -85,7 +85,7 @@ func _refresh() -> void:
 		for tier in TroopForce.TIERS:
 			var n := troops.get_ready(troop_class, tier)
 			if n > 0:
-				parts.append("%s %d" % [troops.get_tier_name_zh(tier), n])
+				parts.append("%s %d" % [troops.get_tier_label_zh(tier), n])
 		if parts.is_empty():
 			parts.append("无")
 		line.text = "%s：%s" % [troops.get_class_name_zh(troop_class), " / ".join(parts)]
@@ -95,9 +95,9 @@ func _refresh() -> void:
 		if typeof(job) != TYPE_DICTIONARY:
 			continue
 		var left := float(job.get("unit_seconds", 1)) - float(job.get("progress", 0))
-		queue_lines.append("训练中 %d×%s%s · 下一名约 %.0fs" % [
+		queue_lines.append("训练中 %d×%s%s · 下一名约 %.0f 秒" % [
 			int(job.get("remaining_count", 0)),
-			troops.get_tier_name_zh(str(job.get("tier", ""))),
+			troops.get_tier_label_zh(str(job.get("tier", ""))),
 			troops.get_class_name_zh(str(job.get("troop_class", ""))),
 			maxf(0.0, left),
 		])
@@ -107,7 +107,7 @@ func _refresh() -> void:
 		for tier in TroopForce.TIERS:
 			var w := troops.get_wounded(troop_class, tier)
 			if w > 0:
-				wounded_lines.append("%s%s %d" % [troops.get_tier_name_zh(tier), troops.get_class_name_zh(troop_class), w])
+				wounded_lines.append("%s%s %d" % [troops.get_tier_label_zh(tier), troops.get_class_name_zh(troop_class), w])
 	wounded_label.text = "归息所：\n" + ("\n".join(wounded_lines) if not wounded_lines.is_empty() else "无伤兵")
 
 

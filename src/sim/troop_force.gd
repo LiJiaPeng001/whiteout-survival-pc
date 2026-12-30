@@ -90,13 +90,27 @@ func get_class_name_zh(troop_class: String) -> String:
 	var classes: Dictionary = cfg.get("classes", {})
 	var entry: Variant = classes.get(troop_class, {})
 	if typeof(entry) == TYPE_DICTIONARY:
-		return str(entry.get("name_zh", troop_class))
-	return troop_class
+		return str(entry.get("name_zh", "未知兵种"))
+	return "未知兵种"
 
 
 func get_tier_name_zh(tier: String) -> String:
 	var def := get_tier_def(tier)
-	return str(def.get("name_zh", tier))
+	return str(def.get("name_zh", "未知兵阶"))
+
+
+func get_tier_label_zh(tier: String) -> String:
+	var index := TIERS.find(tier)
+	if index < 0:
+		return "未知兵阶"
+	return "%d阶%s" % [index + 1, get_tier_name_zh(tier)]
+
+
+func get_unit_name_zh(key: String) -> String:
+	var parts := _split_key(key)
+	if parts.is_empty():
+		return "未知部队"
+	return get_tier_label_zh(parts[1]) + get_class_name_zh(parts[0])
 
 
 func get_ready(troop_class: String, tier: String) -> int:

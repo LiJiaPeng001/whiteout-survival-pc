@@ -243,7 +243,7 @@ func start_march(node_id: String, composition: Dictionary, heroes: HeroRoster, t
 	}
 	_next_march_id += 1
 	marches.append(march)
-	_push_log("出征：前往%s" % str(node.get("name_zh", node_id)))
+	_push_log("出征：前往%s" % str(node.get("name_zh", "未知目标")))
 	changed.emit()
 	return true
 
@@ -326,7 +326,7 @@ func _finish_gather(m: Dictionary, city: CitySim, bonuses: Dictionary) -> void:
 	# Slight bonus from gather_speed already shortened time; flat load as reward.
 	m["pending_rewards"] = {resource: load}
 	m["gathered"] = load
-	_push_log("采集完成：%s ×%d" % [resource, load])
+	_push_log("采集完成：%s ×%d" % [str(DataLoader.get_resource(resource).get("name_zh", "未知资源")), load])
 	_start_return(m)
 
 

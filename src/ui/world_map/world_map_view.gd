@@ -70,7 +70,7 @@ func _rebuild_nodes() -> void:
 			continue
 		var kind := str(node.get("kind", ""))
 		var tag := "采集" if kind == "resource" else "野怪"
-		var text := "[%s] %s Lv%d" % [tag, str(node.get("name_zh", "")), int(node.get("level", 1))]
+		var text := "[%s] %s %d级" % [tag, str(node.get("name_zh", "")), int(node.get("level", 1))]
 		node_list.add_item(text)
 		node_list.set_item_metadata(node_list.item_count - 1, str(node.get("id", "")))
 
@@ -90,8 +90,8 @@ func _rebuild_troop_alloc() -> void:
 				continue
 			var row := HBoxContainer.new()
 			var label := Label.new()
-			label.custom_minimum_size = Vector2(160, 0)
-			label.text = "%s%s（%d）" % [troops.get_tier_name_zh(tier), troops.get_class_name_zh(troop_class), ready]
+			label.custom_minimum_size = Vector2(250, 0)
+			label.text = "%s（%d）" % [troops.get_unit_name_zh("%s_%s" % [troop_class, tier]), ready]
 			row.add_child(label)
 			var spin := SpinBox.new()
 			spin.min_value = 0
@@ -160,7 +160,7 @@ func _update_detail() -> void:
 	if kind == "resource":
 		detail_label.text = "%s\n资源：%s · 储量 %d\n距离约 %.1f" % [
 			str(node.get("name_zh", "")),
-			str(node.get("resource", "")),
+			_resource_name(str(node.get("resource", ""))),
 			int(node.get("load", 0)),
 			_distance(node),
 		]
@@ -168,11 +168,11 @@ func _update_detail() -> void:
 		var enemy: Dictionary = node.get("troops", {}) if typeof(node.get("troops", {})) == TYPE_DICTIONARY else {}
 		var parts: PackedStringArray = []
 		for key in enemy:
-			parts.append("%s×%d" % [str(key), int(enemy[key])])
-		detail_label.text = "%s Lv%d\n敌军：%s\n距离约 %.1f" % [
+			parts.append("%s×%d" % [_troop_name(str(key)), int(enemy[key])])
+		detail_label.text = "%s %d级\n敌军：%s\n距离约 %.1f" % [
 			str(node.get("name_zh", "")),
 			int(node.get("level", 1)),
-			", ".join(parts),
+			"、".join(parts) if not parts.is_empty() else "无",
 			_distance(node),
 		]
 
@@ -245,25 +245,29 @@ func _refresh() -> void:
 			continue
 		var node := world.get_node(str(m.get("node_id", "")))
 		var phase := str(m.get("phase", ""))
-		var phase_zh := phase
+		var phase_zh := "未知状态"
 		match phase:
 			"outbound":
-				phase_zh = "前往中 %.0fs" % float(m.get("travel_remaining", 0))
+				phase_zh = "前往中 %.0f 秒" % float(m.get("travel_remaining", 0))
 			"gathering":
-				phase_zh = "采集中 %.0fs" % float(m.get("gather_remaining", 0))
+				phase_zh = "采集中 %.0f 秒" % float(m.get("gather_remaining", 0))
 			"returning":
-				phase_zh = "返回中 %.0fs" % float(m.get("travel_remaining", 0))
-		lines.append("%s · %s" % [str(node.get("name_zh", m.get("node_id", ""))), phase_zh])
+				phase_zh = "返回中 %.0f 秒" % float(m.get("travel_remaining", 0))
+		lines.append("%s · %s" % [str(node.get("name_zh", "未知目标")), phase_zh])
 	marches_label.text = "进行中的行军：\n" + ("\n".join(lines) if not lines.is_empty() else "无")
 	_update_detail()
 
 
 func _show_report(report: Dictionary) -> void:
+	var scroll := get_node_or_null("%ReportScroll") as ScrollContainer
+	if scroll:
+		scroll.scroll_vertical = 0
 	if report.is_empty():
 		report_label.text = "暂无战报"
 		return
 	var lines: PackedStringArray = []
-	lines.append("战报 · %s" % str(report.get("node_name", "")))
+	lines.append("战报 · %s" % str(report.get("node_name", "未知目标")))
+	var result_index := lines.size()
 	lines.append("结果：%s（%s）" % ["胜利" if bool(report.get("victory", false)) else "失败", str(report.get("reason", ""))])
 	var wounded: Dictionary = report.get("attacker_wounded", {}) if typeof(report.get("attacker_wounded", {})) == TYPE_DICTIONARY else {}
 	var dead: Dictionary = report.get("attacker_dead", {}) if typeof(report.get("attacker_dead", {})) == TYPE_DICTIONARY else {}
@@ -273,22 +277,71 @@ func _show_report(report: Dictionary) -> void:
 		w_total += int(wounded[k])
 	for k in dead:
 		d_total += int(dead[k])
-	lines.append("我军阵亡 %d · 伤兵 %d" % [d_total, w_total])
+	lines[result_index] += "　｜　我军阵亡 %d · 伤兵 %d" % [d_total, w_total]
+	var hero_ids: Variant = report.get("heroes", [])
+	if typeof(hero_ids) == TYPE_ARRAY and not (hero_ids as Array).is_empty() and GameSession.heroes != null:
+		var hero_names: PackedStringArray = []
+		for hid in hero_ids:
+			hero_names.append(str(GameSession.heroes.get_def(str(hid)).get("name_zh", "未知英雄")))
+		lines.append("出征英雄：" + "、".join(hero_names))
+	for section in [
+		["attacker_start", "我军出征"],
+		["defender_start", "敌军"],
+		["attacker_wounded", "我军伤兵"],
+		["attacker_dead", "我军阵亡"],
+	]:
+		var values: Variant = report.get(section[0], {})
+		if typeof(values) == TYPE_DICTIONARY and not (values as Dictionary).is_empty():
+			lines.append("%s：%s" % [section[1], _format_composition(values)])
 	var rounds: Array = report.get("rounds", []) if typeof(report.get("rounds", [])) == TYPE_ARRAY else []
-	var shown := 0
 	for round in rounds:
 		if typeof(round) != TYPE_DICTIONARY:
 			continue
 		lines.append("第 %d 回合" % int(round.get("round", 0)))
 		var events: Array = round.get("events", []) if typeof(round.get("events", [])) == TYPE_ARRAY else []
 		for ev in events:
-			lines.append("  · %s" % str(ev))
-			shown += 1
-			if shown >= 12:
-				break
-		if shown >= 12:
-			break
+			lines.append("  · %s" % _localize_report_event(str(ev)))
 	report_label.text = "\n".join(lines)
+
+
+func _resource_name(resource_id: String) -> String:
+	return str(DataLoader.get_resource(resource_id).get("name_zh", "未知资源"))
+
+
+func _troop_name(key: String) -> String:
+	var troops: TroopForce = GameSession.troops
+	if troops == null:
+		return "未知部队"
+	return troops.get_unit_name_zh(key)
+
+
+func _format_composition(composition: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for key in composition:
+		parts.append("%s×%d" % [_troop_name(str(key)), int(composition[key])])
+	return "、".join(parts) if not parts.is_empty() else "无"
+
+
+## Translate identifiers retained in battle events from earlier saves.
+func _localize_report_event(event_text: String) -> String:
+	var regex := RegEx.new()
+	regex.compile("(infantry|lancer|marksman)_t[0-9]+(?:[x×]([0-9]+))?")
+	var matches := regex.search_all(event_text)
+	var result := event_text
+	for i in range(matches.size() - 1, -1, -1):
+		var found: RegExMatch = matches[i]
+		var raw := found.get_string()
+		var count := found.get_string(2)
+		var key := raw
+		if not count.is_empty():
+			key = raw.substr(0, raw.length() - count.length() - 1)
+		var replacement := _troop_name(key)
+		if not count.is_empty():
+			replacement += "×" + count
+		result = result.substr(0, found.get_start()) + replacement + result.substr(found.get_end())
+	for resource_id in ["food", "wood", "fuel", "metal"]:
+		result = result.replace(resource_id, _resource_name(resource_id))
+	return result
 
 
 func _level(building_id: String) -> int:
@@ -307,7 +360,7 @@ func _draw_map() -> void:
 	var center := map_draw.size * 0.5
 	var scale := 42.0
 	map_draw.draw_circle(center, 14.0, Color(0.90, 0.55, 0.28, 1))
-	map_draw.draw_string(ThemeDB.fallback_font, center + Vector2(-18, 28), "营地", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.95, 1))
+	map_draw.draw_string(UiTheme.get_theme().default_font, center + Vector2(-80, 32), "营地", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, Color(0.95, 0.95, 1))
 	for node in GameSession.world.get_nodes():
 		if typeof(node) != TYPE_DICTIONARY:
 			continue
@@ -317,7 +370,7 @@ func _draw_map() -> void:
 		if str(node.get("id", "")) == _selected_node:
 			map_draw.draw_circle(pos, 16.0, Color(0.95, 0.85, 0.35, 0.9))
 		map_draw.draw_circle(pos, 10.0, color)
-		map_draw.draw_string(ThemeDB.fallback_font, pos + Vector2(-24, 22), str(node.get("name_zh", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.93, 1))
+		map_draw.draw_string(UiTheme.get_theme().default_font, pos + Vector2(-80, 32), str(node.get("name_zh", "")), HORIZONTAL_ALIGNMENT_CENTER, 160, 16, Color(0.9, 0.93, 1))
 	for m in GameSession.world.marches:
 		if typeof(m) != TYPE_DICTIONARY:
 			continue

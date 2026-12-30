@@ -56,18 +56,47 @@ text = "状态"
 
 [node name="MapDraw" type="Control" parent="Root/Left"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 360)
+custom_minimum_size = Vector2(0, 340)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 0
 
-[node name="MarchesLabel" type="Label" parent="Root/Left"]
+[node name="Lower" type="HBoxContainer" parent="Root/Left"]
+custom_minimum_size = Vector2(0, 400)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ReportPanel" type="PanelContainer" parent="Root/Left/Lower"]
+size_flags_horizontal = 3
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ReportScroll" type="ScrollContainer" parent="Root/Left/Lower/ReportPanel"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ReportLabel" type="Label" parent="Root/Left/Lower/ReportPanel/ReportScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
+theme_override_constants/line_spacing = 3
+text = "暂无战报"
+
+[node name="MarchesLabel" type="Label" parent="Root/Left/Lower"]
+size_flags_vertical = 0
+unique_name_in_owner = true
+custom_minimum_size = Vector2(270, 0)
+layout_mode = 2
+autowrap_mode = 3
 text = "行军"
 
 [node name="Right" type="VBoxContainer" parent="Root"]
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(550, 0)
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -122,9 +151,3 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "出征"
-
-[node name="ReportLabel" type="Label" parent="Root/Right"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 3
-text = "暂无战报"

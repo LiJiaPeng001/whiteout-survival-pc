@@ -129,8 +129,8 @@ static func _exchange(src: Dictionary, dst: Dictionary, cfg: Dictionary, events:
 		var tag := "（克制）" if counter else ""
 		events.append("%s%s 打击 %s，击溃约 %d 人%s" % [
 			str(u.label),
-			_class_zh(cfg, str(u.troop_class)),
-			_class_zh(cfg, str(target.troop_class)),
+			_unit_zh(cfg, u),
+			_unit_zh(cfg, target),
 			int(round(kills)),
 			tag,
 		])
@@ -190,8 +190,18 @@ static func _class_zh(cfg: Dictionary, troop_class: String) -> String:
 	var classes: Dictionary = cfg.get("classes", {}) if typeof(cfg.get("classes", {})) == TYPE_DICTIONARY else {}
 	var entry: Variant = classes.get(troop_class, {})
 	if typeof(entry) == TYPE_DICTIONARY:
-		return str(entry.get("name_zh", troop_class))
-	return troop_class
+		return str(entry.get("name_zh", "未知兵种"))
+	return "未知兵种"
+
+
+static func _unit_zh(cfg: Dictionary, unit: Dictionary) -> String:
+	var tier := str(unit.get("tier", ""))
+	var index := TIERS.find(tier)
+	var tier_name := str(_tier_def(cfg, tier).get("name_zh", ""))
+	var class_name_zh := _class_zh(cfg, str(unit.get("troop_class", "")))
+	if index < 0:
+		return class_name_zh
+	return "%d阶%s%s" % [index + 1, tier_name, class_name_zh]
 
 
 static func _split_key(key: String) -> PackedStringArray:
