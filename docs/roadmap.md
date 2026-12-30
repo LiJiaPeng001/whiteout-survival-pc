@@ -1,7 +1,7 @@
 # Roadmap
 
 - Phase 1: project skeleton, menu to city, window settings, clock, data loading, save/load. Implemented.
-- Phase 2: city view, resources, survivors, day/night and blizzards, building upgrades.
+- Phase 2: city view (2D top-down), resources, survivors, day/night and blizzards, building upgrades. Implemented.
 - Phase 3: heroes and exploration.
 - Phase 4: troops, expeditions, world map (solo gathering and monsters).
 - Phase 5: research, quests, progression.

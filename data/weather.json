@@ -1,0 +1,20 @@
+{
+  "_comment": "Day/night and blizzard constants. Original placeholders for single-player pacing.",
+  "night_start_hour": 20,
+  "night_end_hour": 6,
+  "base_heat_demand": 18,
+  "heat_demand_per_survivor": 1.2,
+  "night_heat_demand_bonus": 10,
+  "blizzard_heat_demand_bonus": 22,
+  "comfortable_temperature": 5,
+  "cold_threshold": -2,
+  "critical_threshold": -12,
+  "blizzard_first_day": 1.2,
+  "blizzard_interval_days_min": 1.4,
+  "blizzard_interval_days_max": 2.2,
+  "blizzard_duration_days": 0.28,
+  "night_fuel_mult": 1.15,
+  "blizzard_fuel_mult": 1.35,
+  "max_power_heat_mult": 1.45,
+  "max_power_fuel_mult": 1.6
+}

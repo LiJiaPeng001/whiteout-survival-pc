@@ -1,13 +1,9 @@
 extends Node
-## Headless phase 1 checks.
+## Headless phase 1 checks (kept working after phase 2 city UI changes).
 ##
 ## Run with:
-##   Godot --headless --path . res://tests/phase1_check.tscn -- --mode=fresh
-##   Godot --headless --path . res://tests/phase1_check.tscn -- --mode=reload
-##
-## "fresh" deletes any save, starts a new game, advances the clock, checks
-## pause and speed, and saves. "reload" starts a new process and checks that
-## the save written by "fresh" is restored.
+##   Godot --headless --path . res://tests/phase1_boot.tscn -- --mode=fresh
+##   Godot --headless --path . res://tests/phase1_boot.tscn -- --mode=reload
 
 var failures: PackedStringArray = []
 var checks := 0
@@ -47,6 +43,10 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func _is_city(scene: Node) -> bool:
+	return scene != null and (scene.name == "CityView" or scene.name == "City")
+
+
 func _run_fresh() -> void:
 	SaveManager.delete_save()
 	expect(DataLoader.load_errors.is_empty(), "data files loaded without errors: %s" % str(DataLoader.load_errors))
@@ -67,14 +67,15 @@ func _run_fresh() -> void:
 	GameSession.start_new_game()
 	await _frames(3)
 	var city := get_tree().current_scene
-	expect(city != null and city.name == "City", "new game switches to the city scene")
+	expect(_is_city(city), "new game switches to the city scene")
 	expect(GameSession.active, "session active in city")
 	expect(SaveManager.has_save(), "new game writes a save")
-	expect(GameSession.buildings.is_empty(), "city starts with no buildings")
-	if city != null and city.name == "City":
+	expect(GameSession.sim != null, "city sim exists")
+	expect(not GameSession.buildings.is_empty(), "city starts with starter buildings")
+	if _is_city(city):
 		expect(city.get_node("%ResourceBar").get_child_count() == DataLoader.resources.size(), "resource bar shows every resource")
-		expect(city.get_node("%BuildingList").get_child_count() == DataLoader.buildings.size(), "building list shows every definition")
-		expect(city.get_node("%LoadNotice").text == "新的营地", "new game notice shown")
+		expect(city.get_node_or_null("%CityMap") != null, "city map present")
+		expect(city.get_node_or_null("%DayLabel") != null, "day label present")
 
 	# Clock: runs, pauses, speeds up.
 	GameClock.set_paused(false)
@@ -109,7 +110,7 @@ func _run_fresh() -> void:
 	GameSession.resources["wood"] = 333.0
 	expect(GameSession.save_game(), "manual save succeeds")
 	var saved := SaveManager.read_save()
-	expect(int(saved.get("save_version", 0)) == 1, "save has version 1")
+	expect(int(saved.get("save_version", 0)) == 2, "save has version 2")
 	print("PHASE1_CHECK save path: %s" % SaveManager.get_save_location())
 
 	# Return to menu, then continue, within the same process.
@@ -119,7 +120,7 @@ func _run_fresh() -> void:
 	expect(not get_tree().current_scene.get_node("%ContinueButton").disabled, "continue enabled after a save exists")
 	expect(GameSession.continue_game(), "continue loads the save")
 	await _frames(3)
-	expect(get_tree().current_scene.name == "City", "continue opens the city")
+	expect(_is_city(get_tree().current_scene), "continue opens the city")
 	expect(is_equal_approx(GameClock.sim_seconds, 1000.0), "clock restored after continue")
 	expect(GameClock.paused, "pause state restored after continue")
 	expect(is_equal_approx(GameClock.speed, 2.0), "speed restored after continue")
@@ -137,16 +138,12 @@ func _run_reload() -> void:
 	expect(GameSession.continue_game(), "continue loads save on relaunch")
 	await _frames(3)
 	var city := get_tree().current_scene
-	expect(city != null and city.name == "City", "relaunch opens the city")
+	expect(_is_city(city), "relaunch opens the city")
 	expect(GameSession.loaded_from_save, "session reports it loaded from save")
 	expect(is_equal_approx(GameClock.sim_seconds, 1000.0), "clock restored on relaunch, got %f" % GameClock.sim_seconds)
 	expect(GameClock.paused, "pause restored on relaunch")
 	expect(is_equal_approx(GameClock.speed, 2.0), "speed restored on relaunch")
 	expect(is_equal_approx(float(GameSession.resources.get("wood", 0.0)), 333.0), "wood restored on relaunch")
-	if city != null and city.name == "City":
-		expect(city.get_node("%LoadNotice").text == "已读取上次存档", "loaded notice shown")
-		var wood_label := ""
-		for child in city.get_node("%ResourceBar").get_children():
-			if (child as Label).text.begins_with("木材"):
-				wood_label = (child as Label).text
-		expect(wood_label == "木材 333", "resource bar shows restored wood, got '%s'" % wood_label)
+	if _is_city(city):
+		expect(city.get_node_or_null("%CityMap") != null, "city map present after reload")
+		expect(city.get_node("%ResourceBar").get_child_count() == DataLoader.resources.size(), "resource bar populated after reload")

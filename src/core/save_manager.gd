@@ -1,7 +1,7 @@
 extends Node
 ## Minimal local save/load. Saves are JSON in the user data directory.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const SAVE_DIR := "user://saves"
 const SAVE_PATH := "user://saves/slot_1.json"
 const TEMP_PATH := "user://saves/slot_1.json.tmp"

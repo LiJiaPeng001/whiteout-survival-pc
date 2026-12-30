@@ -1,41 +1,70 @@
 extends Control
-## Phase 1 city screen: an empty snowfield with the HUD.
-## Shows the clock, pause and speed controls, resource stock loaded from
-## data files, and the list of building definitions.
+## Phase 2 city screen: 2D top-down map, resources, survivors, hearth and upgrades.
 
 @onready var day_label: Label = %DayLabel
+@onready var weather_label: Label = %WeatherLabel
+@onready var temp_label: Label = %TempLabel
 @onready var pause_button: Button = %PauseButton
 @onready var speed_button: Button = %SpeedButton
 @onready var resource_bar: HBoxContainer = %ResourceBar
-@onready var building_list: VBoxContainer = %BuildingList
+@onready var survivor_label: Label = %SurvivorLabel
+@onready var log_label: Label = %LogLabel
 @onready var save_status: Label = %SaveStatus
-@onready var load_notice: Label = %LoadNotice
+@onready var detail_panel: PanelContainer = %DetailPanel
+@onready var detail_title: Label = %DetailTitle
+@onready var detail_body: Label = %DetailBody
+@onready var upgrade_button: Button = %UpgradeButton
+@onready var hearth_on_button: Button = %HearthOnButton
+@onready var hearth_power_button: Button = %HearthPowerButton
+@onready var assign_box: VBoxContainer = %AssignBox
+@onready var recruit_button: Button = %RecruitButton
+@onready var city_map: Control = %CityMap
+@onready var blizzard_overlay: ColorRect = %BlizzardOverlay
+@onready var sky: ColorRect = %Sky
 
 var _resource_labels: Dictionary = {}
+var _selected_uid: String = ""
+var _sim_connected: bool = false
 
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	_build_resource_bar()
-	_build_building_list()
 	pause_button.pressed.connect(func() -> void: GameClock.toggle_pause())
 	speed_button.pressed.connect(func() -> void: GameClock.cycle_speed())
 	%SaveButton.pressed.connect(_on_save)
 	%MenuButton.pressed.connect(func() -> void: GameSession.return_to_menu())
+	%CloseDetailButton.pressed.connect(_hide_detail)
+	upgrade_button.pressed.connect(_on_upgrade)
+	hearth_on_button.pressed.connect(_on_toggle_hearth)
+	hearth_power_button.pressed.connect(_on_toggle_power)
+	recruit_button.pressed.connect(_on_recruit)
 	GameClock.pause_changed.connect(func(_p: bool) -> void: _refresh_clock())
 	GameClock.speed_changed.connect(func(_s: float) -> void: _refresh_clock())
-	load_notice.text = "已读取上次存档" if GameSession.loaded_from_save else "新的营地"
-	save_status.text = ""
-	_refresh_clock()
+	if city_map.has_signal("building_selected"):
+		city_map.building_selected.connect(_on_building_selected)
+	detail_panel.visible = false
+	_connect_sim()
+	_refresh_all()
 
 
 func _process(_delta: float) -> void:
 	_refresh_clock()
+	_refresh_resources()
+	_refresh_survivor_strip()
+	_refresh_weather_visuals()
+	if city_map.has_method("refresh") and GameSession.sim != null:
+		city_map.refresh(GameSession.sim)
+	if detail_panel.visible and not _selected_uid.is_empty():
+		_populate_detail(_selected_uid)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		GameSession.return_to_menu()
+		if detail_panel.visible:
+			_hide_detail()
+		else:
+			GameSession.return_to_menu()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_SPACE:
@@ -44,10 +73,42 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameClock.cycle_speed()
 
 
+func _connect_sim() -> void:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	if not _sim_connected:
+		sim.changed.connect(_refresh_all)
+		sim.log_message.connect(_on_log)
+		_sim_connected = true
+	if city_map.has_method("bind_sim"):
+		city_map.bind_sim(sim)
+	if not GameSession.loaded_from_save:
+		_on_log("新的营地")
+	else:
+		_on_log("已读取上次存档")
+
+
+func _refresh_all() -> void:
+	_refresh_clock()
+	_refresh_resources()
+	_refresh_survivor_strip()
+	_refresh_weather_visuals()
+	if GameSession.sim != null:
+		log_label.text = "  |  ".join(GameSession.sim.notices) if GameSession.sim.notices.size() > 0 else ""
+
+
 func _refresh_clock() -> void:
 	day_label.text = "第 %d 天  %s" % [GameClock.get_day(), GameClock.get_time_text()]
 	pause_button.text = "继续" if GameClock.paused else "暂停"
 	speed_button.text = "速度 ×%d" % int(GameClock.speed)
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	weather_label.text = sim.get_weather_label()
+	temp_label.text = "温度 %s" % sim.get_temperature_label()
+	var cold := sim.temperature < -2.0
+	temp_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if cold else Color(0.75, 0.88, 1.0))
 
 
 func _build_resource_bar() -> void:
@@ -56,34 +117,230 @@ func _build_resource_bar() -> void:
 	_resource_labels.clear()
 	for def in DataLoader.resources:
 		var id := str(def["id"])
-		var label := Label.new()
-		var amount := float(GameSession.resources.get(id, 0.0))
-		label.text = "%s %s" % [str(def.get("name_zh", id)), _format_amount(amount)]
-		label.add_theme_color_override("font_color", Color(str(def.get("color", "#e8eef6"))))
-		resource_bar.add_child(label)
-		_resource_labels[id] = label
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 0)
+		var name_label := Label.new()
+		name_label.text = str(def.get("name_zh", id))
+		name_label.add_theme_color_override("font_color", Color(str(def.get("color", "#e8eef6"))))
+		name_label.add_theme_font_size_override("font_size", 13)
+		var value_label := Label.new()
+		value_label.add_theme_font_size_override("font_size", 16)
+		box.add_child(name_label)
+		box.add_child(value_label)
+		resource_bar.add_child(box)
+		_resource_labels[id] = value_label
 
 
-func _build_building_list() -> void:
-	for child in building_list.get_children():
+func _refresh_resources() -> void:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	for id in _resource_labels:
+		var amount := float(sim.resources.get(id, 0.0))
+		var cap := sim.get_storage_cap(id)
+		var rate := float(sim.resource_rates.get(id, 0.0))
+		var rate_text := ""
+		if absf(rate) >= 0.01:
+			rate_text = "  %+0.1f/s" % rate
+		(_resource_labels[id] as Label).text = "%s/%s%s" % [_format_amount(amount), _format_amount(cap), rate_text]
+
+
+func _refresh_survivor_strip() -> void:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	survivor_label.text = "幸存者 %d/%d · 工作 %d · 空闲 %d · 生病 %d" % [
+		sim.survivors.size(),
+		sim.get_beds(),
+		sim.count_survivors("working"),
+		sim.count_survivors("idle"),
+		sim.count_survivors("sick"),
+	]
+
+
+func _refresh_weather_visuals() -> void:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	var night := sim.is_night()
+	var blizzard := sim.blizzard_remaining > 0.0
+	if blizzard:
+		sky.color = Color(0.22, 0.28, 0.38, 1)
+		blizzard_overlay.color = Color(0.75, 0.85, 1.0, 0.18)
+		blizzard_overlay.visible = true
+	elif night:
+		sky.color = Color(0.12, 0.16, 0.26, 1)
+		blizzard_overlay.visible = false
+	else:
+		sky.color = Color(0.55, 0.68, 0.82, 1)
+		blizzard_overlay.visible = false
+
+
+func _on_building_selected(uid: String) -> void:
+	_selected_uid = uid
+	detail_panel.visible = true
+	if city_map.has_method("set_selected"):
+		city_map.set_selected(uid)
+	_populate_detail(uid)
+
+
+func _hide_detail() -> void:
+	detail_panel.visible = false
+	_selected_uid = ""
+	if city_map.has_method("set_selected"):
+		city_map.set_selected("")
+
+
+func _populate_detail(uid: String) -> void:
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	var b := sim.get_building(uid)
+	var def := sim.get_building_def(str(b.get("id", uid)))
+	var name_zh := str(def.get("name_zh", uid))
+	var built := bool(b.get("built", false))
+	var level := int(b.get("level", 1))
+	detail_title.text = name_zh if not built else "%s  Lv%d" % [name_zh, level]
+	var lines: PackedStringArray = []
+	if not built:
+		lines.append("尚未建造")
+		lines.append("解锁要求：暖核 %d 级" % int(def.get("unlock_core_level", 1)))
+	else:
+		if uid == "hearth":
+			lines.append("状态：%s" % ("开启" if sim.hearth_on else "关闭"))
+			lines.append("供热 %.0f / 需求 %.0f" % [sim.heat_output(), sim.heat_demand()])
+			lines.append("燃料消耗 %.2f/秒" % sim.fuel_burn_rate())
+		var produces := str(def.get("produces", ""))
+		if produces != "":
+			lines.append("产出：%s" % str(DataLoader.get_resource(produces).get("name_zh", produces)))
+			lines.append("工位 %d/%d" % [sim.count_assigned(uid), sim.get_worker_slots(b)])
+		if uid == "bunkhouse":
+			lines.append("床位 %d（已住 %d）" % [sim.get_beds(), sim.survivors.size()])
+		if uid == "infirmary_hut":
+			lines.append("病床 %d · 生病 %d" % [sim.get_clinic_beds(), sim.count_survivors("sick")])
+		if uid == "kitchen":
+			lines.append("改善食物效率，降低消耗")
+	if float(b.get("upgrade_remaining", 0.0)) > 0.0:
+		lines.append("建造剩余 %.0f 秒" % float(b.get("upgrade_remaining", 0.0)))
+	else:
+		var cost := sim.get_upgrade_cost(uid)
+		if cost.is_empty():
+			lines.append("已达最高等级")
+		else:
+			var parts: PackedStringArray = []
+			for rid in ["food", "wood", "fuel", "metal"]:
+				var amount := float(cost.get(rid, 0.0))
+				if amount > 0.0:
+					parts.append("%s %d" % [str(DataLoader.get_resource(rid).get("name_zh", rid)), int(amount)])
+			lines.append("下一级：%s · %.0f 秒" % [" / ".join(parts), sim.get_upgrade_seconds(uid)])
+			var gate := sim.can_upgrade(uid)
+			if not bool(gate.get("ok", false)):
+				lines.append(str(gate.get("reason", "")))
+	detail_body.text = "\n".join(lines)
+
+	var is_hearth := uid == "hearth" and built
+	hearth_on_button.visible = is_hearth
+	hearth_power_button.visible = is_hearth
+	if is_hearth:
+		hearth_on_button.text = "关闭暖核" if sim.hearth_on else "开启暖核"
+		hearth_power_button.text = "关闭最大功率" if sim.hearth_max_power else "开启最大功率"
+		hearth_power_button.disabled = not sim.hearth_on
+
+	var gate2 := sim.can_upgrade(uid)
+	upgrade_button.visible = true
+	upgrade_button.disabled = not bool(gate2.get("ok", false))
+	upgrade_button.text = "建造" if not built else "升级"
+
+	_rebuild_assign_box(uid)
+
+
+func _rebuild_assign_box(uid: String) -> void:
+	for child in assign_box.get_children():
 		child.queue_free()
-	var built_ids := {}
-	for b in GameSession.buildings:
-		if typeof(b) == TYPE_DICTIONARY:
-			built_ids[str(b.get("id", ""))] = int(b.get("level", 1))
-	for def in DataLoader.buildings:
-		var id := str(def["id"])
+	var sim: CitySim = GameSession.sim
+	if sim == null:
+		return
+	var b := sim.get_building(uid)
+	var slots := sim.get_worker_slots(b)
+	if slots <= 0 or not bool(b.get("built", false)):
+		recruit_button.visible = uid == "bunkhouse"
+		return
+	recruit_button.visible = false
+	var heading := Label.new()
+	heading.text = "分配幸存者"
+	heading.add_theme_color_override("font_color", UiTheme.COLOR_TEXT_MUTED)
+	assign_box.add_child(heading)
+	for s in sim.survivors:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 		var label := Label.new()
-		var state := "等级 %d" % built_ids[id] if built_ids.has(id) else "未建造"
-		label.text = "%s · %s" % [str(def.get("name_zh", id)), state]
-		if not built_ids.has(id):
-			label.add_theme_color_override("font_color", UiTheme.COLOR_TEXT_MUTED)
-		building_list.add_child(label)
+		var state := str(s.get("state", ""))
+		var assigned := str(s.get("assigned_building", ""))
+		label.text = "%s（%s）" % [str(s.get("name", "")), _state_zh(state)]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		if state == "sick":
+			var sick := Label.new()
+			sick.text = "治疗中"
+			row.add_child(sick)
+		elif assigned == uid:
+			var unassign := Button.new()
+			unassign.text = "撤下"
+			var suid := str(s.get("uid", ""))
+			unassign.pressed.connect(func() -> void: sim.unassign_worker(suid))
+			row.add_child(unassign)
+		elif state != "sick":
+			var assign := Button.new()
+			assign.text = "派来"
+			assign.disabled = sim.count_assigned(uid) >= slots
+			var suid2 := str(s.get("uid", ""))
+			assign.pressed.connect(func() -> void: sim.assign_worker(suid2, uid))
+			row.add_child(assign)
+		assign_box.add_child(row)
+
+
+func _state_zh(state: String) -> String:
+	match state:
+		"working":
+			return "工作"
+		"sick":
+			return "生病"
+		_:
+			return "空闲"
+
+
+func _on_upgrade() -> void:
+	if _selected_uid.is_empty() or GameSession.sim == null:
+		return
+	GameSession.sim.start_upgrade(_selected_uid)
+	GameSession.save_game()
+
+
+func _on_toggle_hearth() -> void:
+	if GameSession.sim == null:
+		return
+	GameSession.sim.set_hearth_on(not GameSession.sim.hearth_on)
+
+
+func _on_toggle_power() -> void:
+	if GameSession.sim == null:
+		return
+	GameSession.sim.set_hearth_max_power(not GameSession.sim.hearth_max_power)
+
+
+func _on_recruit() -> void:
+	if GameSession.sim == null:
+		return
+	GameSession.sim.recruit_survivor()
 
 
 func _on_save() -> void:
 	var ok := GameSession.save_game()
 	save_status.text = "已保存" if ok else "保存失败"
+
+
+func _on_log(text: String) -> void:
+	log_label.text = text
 
 
 static func _format_amount(value: float) -> String:

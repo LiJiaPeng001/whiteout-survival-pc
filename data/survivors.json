@@ -1,0 +1,9 @@
+{
+  "_comment": "Survivor naming pool and economy constants. Original placeholders.",
+  "name_pool_zh": ["阿宁", "小禾", "北辰", "霜儿", "老槐", "青石", "月白", "冬芽", "铁柱", "柳青", "寒溪", "松子"],
+  "recruit_cost": { "food": 40, "wood": 20 },
+  "food_per_second": 0.035,
+  "sick_from_cold_per_second": 0.08,
+  "sick_from_hunger_per_second": 0.05,
+  "natural_recover_without_clinic": 0.01
+}

@@ -1,35 +1,40 @@
-extends Control
-## Placeholder art: a snowy field drawn with simple shapes.
+extends Node2D
+## Soft drifting snow over the city map. Visual only.
+
+var _flakes: Array[Dictionary] = []
+var _area := Vector2(1600, 900)
+
 
 func _ready() -> void:
-	resized.connect(queue_redraw)
+	randomize()
+	for i in 70:
+		_flakes.append({
+			"pos": Vector2(randf() * _area.x, randf() * _area.y),
+			"speed": 20.0 + randf() * 40.0,
+			"drift": -15.0 + randf() * 30.0,
+			"size": 1.5 + randf() * 2.5,
+			"alpha": 0.25 + randf() * 0.45,
+		})
+
+
+func _process(delta: float) -> void:
+	var blizzard := false
+	if GameSession.sim != null:
+		blizzard = GameSession.sim.blizzard_remaining > 0.0
+	var mult := 2.4 if blizzard else 1.0
+	for flake in _flakes:
+		flake.pos.y += float(flake.speed) * delta * mult
+		flake.pos.x += float(flake.drift) * delta * mult
+		if flake.pos.y > _area.y:
+			flake.pos.y = -4.0
+			flake.pos.x = randf() * _area.x
+		if flake.pos.x < -10.0:
+			flake.pos.x = _area.x + 4.0
+		elif flake.pos.x > _area.x + 10.0:
+			flake.pos.x = -4.0
+	queue_redraw()
 
 
 func _draw() -> void:
-	var w := size.x
-	var h := size.y
-	# Sky gradient bands.
-	var bands := 24
-	for i in bands:
-		var t := float(i) / float(bands)
-		var c := Color("1b2f4a").lerp(Color("4a6a8f"), t)
-		draw_rect(Rect2(0, h * 0.62 * t, w, h * 0.62 / bands + 1.0), c)
-	# Ground.
-	draw_rect(Rect2(0, h * 0.62, w, h * 0.38), Color("d9e4ef"))
-	# Distant hills.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, h * 0.62), Vector2(w * 0.18, h * 0.46), Vector2(w * 0.36, h * 0.62)
-	]), Color("b9cadd"))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(w * 0.55, h * 0.62), Vector2(w * 0.78, h * 0.42), Vector2(w, h * 0.60), Vector2(w, h * 0.62)
-	]), Color("c5d4e4"))
-	# Empty central plot where the core building will stand.
-	var center := Vector2(w * 0.5, h * 0.76)
-	var plot := PackedVector2Array()
-	for i in 40:
-		var a := TAU * float(i) / 40.0
-		plot.append(center + Vector2(cos(a) * w * 0.11, sin(a) * h * 0.06))
-	draw_colored_polygon(plot, Color("c3d2e2"))
-	var outline := plot.duplicate()
-	outline.append(plot[0])
-	draw_polyline(outline, Color("8aa2ba"), 3.0, true)
+	for flake in _flakes:
+		draw_circle(flake.pos, float(flake.size), Color(1, 1, 1, float(flake.alpha)))

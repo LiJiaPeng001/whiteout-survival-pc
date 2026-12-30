@@ -21,13 +21,13 @@ Open this folder in Godot 4 and press Run, or from a terminal:
 ## Controls
 
 - Main menu: 继续游戏 / 新游戏 / 设置 / 退出
-- City: 暂停 and 速度 buttons, or Space (pause) and Tab (speed)
-- Esc or 返回主菜单 returns to the menu and saves
+- City: click buildings on the 2D top-down map; Space pause, Tab speed, Esc menu
+- Building panel: upgrade/build, assign survivors, hearth on/off and max power
 - Closing the window saves the active game
 
 ## Saves
 
-- Game save: `user://saves/slot_1.json`
+- Game save: `user://saves/slot_1.json` (save version 2)
 - Settings: `user://settings.json`
 
 On macOS `user://` is `~/Library/Application Support/Godot/app_userdata/Frosthold/`.
@@ -38,6 +38,9 @@ On macOS `user://` is `~/Library/Application Support/Godot/app_userdata/Frosthol
 G=/Applications/Godot.app/Contents/MacOS/Godot
 $G --headless --path . res://tests/phase1_boot.tscn -- --mode=fresh
 $G --headless --path . res://tests/phase1_boot.tscn -- --mode=reload
+$G --headless --path . res://tests/phase2_boot.tscn
+# Optional rendered screenshots (needs a display):
+$G --path . res://tests/phase2_visual_boot.tscn
 ```
 
 ## Scope

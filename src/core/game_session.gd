@@ -5,20 +5,30 @@ const MAIN_MENU_SCENE := "res://scenes/main_menu.tscn"
 const CITY_SCENE := "res://scenes/city.tscn"
 
 var active: bool = false
-## Resource stock keyed by resource id.
-var resources: Dictionary = {}
-## Buildings that exist in the city. Empty during phase 1.
-var buildings: Array = []
+## Phase 2 simulation. Empty until a game is started or loaded.
+var sim: CitySim = null
 ## True when the last continue/load restored a save from disk.
 var loaded_from_save: bool = false
-
 var last_save_ok: bool = true
+
+## Compatibility mirrors used by older phase 1 UI helpers.
+var resources: Dictionary:
+	get:
+		return sim.resources if sim != null else {}
+var buildings: Array:
+	get:
+		return sim.buildings if sim != null else []
+
+
+func _ready() -> void:
+	GameClock.time_advanced.connect(_on_time_advanced)
 
 
 func start_new_game() -> void:
 	GameClock.reset()
-	resources = DataLoader.get_starting_resources()
-	buildings = []
+	GameClock.sim_seconds = (8.0 / 24.0) * GameClock.SECONDS_PER_DAY
+	sim = CitySim.new()
+	sim.setup_new_game()
 	loaded_from_save = false
 	active = true
 	GameClock.start()
@@ -44,12 +54,12 @@ func return_to_menu() -> void:
 
 
 func save_game() -> bool:
+	if sim == null:
+		last_save_ok = false
+		return false
 	var data := {
 		"clock": GameClock.to_dict(),
-		"city": {
-			"resources": resources,
-			"buildings": buildings,
-		},
+		"city": sim.to_dict(),
 	}
 	last_save_ok = SaveManager.write_save(data)
 	return last_save_ok
@@ -59,20 +69,22 @@ func load_game() -> bool:
 	var data := SaveManager.read_save()
 	if data.is_empty():
 		loaded_from_save = false
+		sim = null
 		return false
 	var clock_data: Variant = data.get("clock", {})
 	GameClock.from_dict(clock_data if typeof(clock_data) == TYPE_DICTIONARY else {})
 	var city: Dictionary = data.get("city", {}) if typeof(data.get("city", {})) == TYPE_DICTIONARY else {}
-	resources = DataLoader.get_starting_resources()
-	var saved_resources: Variant = city.get("resources", {})
-	if typeof(saved_resources) == TYPE_DICTIONARY:
-		for id in saved_resources:
-			if DataLoader.has_resource(str(id)):
-				resources[str(id)] = float(saved_resources[id])
-	var saved_buildings: Variant = city.get("buildings", [])
-	buildings = saved_buildings if typeof(saved_buildings) == TYPE_ARRAY else []
+	sim = CitySim.new()
+	# Phase 1 saves only had resources/buildings arrays. CitySim.from_dict fills defaults.
+	sim.from_dict(city)
 	loaded_from_save = true
 	return true
+
+
+func _on_time_advanced(_sim_seconds: float, delta_sim: float) -> void:
+	if not active or sim == null:
+		return
+	sim.tick(delta_sim)
 
 
 func _go_to(scene_path: String) -> void:
