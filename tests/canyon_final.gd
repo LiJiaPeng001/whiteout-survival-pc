@@ -32,9 +32,17 @@ func _ready() -> void:
 	world.reset_view()
 	await _shot("10_town_default")
 	await _shot("07_town_no_tutorial")
-	world._distance = 72.0
+	world._distance = 19.0
+	world._pivot = Vector3.ZERO
 	world._apply_camera()
 	await _shot("08_canyon_wide")
+	world._distance = 19.0
+	world._pivot = Vector3(0.42, 0.0, 0.42)
+	world._apply_camera()
+	await _shot("11_farthest_pan")
+	world._pivot = Vector3(-0.42, 0.0, -0.42)
+	world._apply_camera()
+	await _shot("12_farthest_pan_opposite")
 	world.reset_view()
 	var spot: Node3D = world.get_node("FishingSpot")
 	world._pivot = spot.position + Vector3(0.2, 0.0, 0.1)

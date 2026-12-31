@@ -4,10 +4,11 @@ extends Node3D
 signal building_selected(building_uid: String)
 
 const TILE := 2.0
-const MIN_DIST := 14.0
-const MAX_DIST := 78.0
-const DEFAULT_DIST := 36.0
-const PITCH_DEG := -40.0
+const MIN_DIST := 13.0
+const PAN_LIMIT := 0.42
+const MAX_DIST := 19.0
+const DEFAULT_DIST := 17.4
+const PITCH_DEG := -46.0
 const YAW_DEG := 38.0
 
 var _buildings: Dictionary = {} # uid -> Node3D
@@ -530,8 +531,8 @@ func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
 				var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
 				var sens := _distance * 0.0025
 				_pivot = _pivot_from - right * delta_px.x * sens - forward * delta_px.y * sens
-				_pivot.x = clampf(_pivot.x, -30.0, 30.0)
-				_pivot.z = clampf(_pivot.z, -30.0, 30.0)
+				_pivot.x = clampf(_pivot.x, -PAN_LIMIT, PAN_LIMIT)
+				_pivot.z = clampf(_pivot.z, -PAN_LIMIT, PAN_LIMIT)
 				_apply_camera()
 		else:
 			_hover_pick(mm.position, viewport_size)
@@ -583,6 +584,257 @@ func _hover_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:
 		_update_nameplate_visibility(_buildings[id], id)
 
 
+func _rock_material(snow_line: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://src/ui/city_view/canyon_rock.gdshader")
+	mat.set_shader_parameter("snow_line", snow_line)
+	return mat
+
+
+func _ring_point(t: float, radius: float, corner: float) -> Vector3:
+	var c := cos(t)
+	var s := sin(t)
+	var px: float = sign(c) * pow(abs(c), 2.0 / corner) * radius
+	var pz: float = sign(s) * pow(abs(s), 2.0 / corner) * radius
+	return Vector3(px, 0.0, pz)
+
+
+func _ang_diff(a: float, b: float) -> float:
+	var d := fposmod(a - b + PI, TAU) - PI
+	return d
+
+
+func _bay(t: float, center: float, width: float, depth: float) -> float:
+	var d := _ang_diff(t, center) / width
+	return depth * exp(-d * d)
+
+
+func _rim_radius(t: float) -> float:
+	# Organic outline, but the rim stays outside the town and outside the camera.
+	var r := 16.6
+	r += 1.15 * sin(t * 2.0 + 0.35)
+	r += 0.72 * sin(t * 3.0 - 0.9)
+	r += 0.48 * sin(t * 5.0 + 1.4)
+	r += 0.30 * sin(t * 8.0 - 0.4) + 0.18 * sin(t * 13.0 + 1.1)
+	r -= _bay(t, 0.55, 0.52, 1.35)
+	r -= _bay(t, 2.45, 0.46, 1.15)
+	r -= _bay(t, 4.15, 0.55, 1.45)
+	r += _bay(t, 1.45, 0.40, 1.05)
+	r += _bay(t, 3.35, 0.38, 0.95)
+	r += _bay(t, 5.45, 0.42, 0.85)
+	# Screen-left: pull inward so the cliff edge stays in frame.
+	r -= _bay(t, 2.30, 0.62, 2.5)
+	# Screen-right (t~0.0-0.8): pull hard so dark rock fills the edge instead of
+	# the pale outer snow slope that used to dominate farthest pan.
+	r -= _bay(t, 0.28, 0.70, 2.05)
+	r -= _bay(t, 0.95, 0.40, 1.15)
+	return r
+
+
+func _rim_top(t: float) -> float:
+	# Uneven rim, but never so low that the camera looks over it onto exterior snow.
+	var h := 16.4
+	h += 1.9 * sin(t * 2.0 + 0.2)
+	h += 1.25 * sin(t * 3.0 - 0.7)
+	h += 0.95 * sin(t * 5.0 + 1.3)
+	h += 0.65 * sin(t * 9.0 + 0.5)
+	h += 0.42 * sin(t * 13.0) + 0.28 * sin(t * 17.0 + 0.8)
+	h -= _bay(t, 1.1, 0.34, 1.5)
+	h += _bay(t, 3.8, 0.32, 1.6)
+	h -= _bay(t, 5.1, 0.30, 1.1)
+	# Screen-right: raise the crest so the camera hits dark rock, not a pale snow plateau.
+	h += _bay(t, 0.30, 0.65, 1.85)
+	h += _bay(t, 0.85, 0.38, 1.05)
+	return maxf(h, 14.75)
+
+
+func _lobe(t: float, center: float, width: float) -> float:
+	var d := _ang_diff(t, center) / width
+	return exp(-d * d)
+
+
+func _shelf_push(t: float, level: int) -> float:
+	# Broad rock shelves at a few places, wide enough not to become spikes.
+	var push := 0.25
+	if level == 0:
+		push += 3.6 * _lobe(t, 0.85, 0.42)
+		push += 3.1 * _lobe(t, 2.55, 0.38)
+		push += 3.4 * _lobe(t, 4.35, 0.44)
+		push += 2.8 * _lobe(t, 5.75, 0.36)
+	elif level == 1:
+		push += 3.0 * _lobe(t, 1.65, 0.40)
+		push += 3.3 * _lobe(t, 3.45, 0.42)
+		push += 2.7 * _lobe(t, 5.15, 0.36)
+		push += 2.5 * _lobe(t, 0.15, 0.34)
+	else:
+		push += 2.4 * _lobe(t, 2.15, 0.36)
+		push += 2.8 * _lobe(t, 3.95, 0.38)
+		push += 2.2 * _lobe(t, 5.55, 0.32)
+		push += 2.3 * _lobe(t, 0.55, 0.34)
+	return push
+
+
+func _buttress(t: float, level: int) -> float:
+	var a := 0.7 * sin(t * 4.0 + float(level) * 1.4) + 0.4 * sin(t * 7.0 - float(level) * 0.7)
+	a += 0.85 * _lobe(t, 1.15 + float(level) * 0.85, 0.28)
+	a -= 0.55 * _lobe(t, 3.0 + float(level) * 0.5, 0.26)
+	return a
+
+
+func _rib(t: float, level: int) -> float:
+	var seg := floorf(t / TAU * 22.0 + float(level) * 0.37)
+	var n := sin(seg * 12.9898 + float(level) * 4.1) * 43758.5453
+	n = n - floorf(n)
+	return (n - 0.45) * 1.7
+
+
+func _rim_anchor(t: float) -> Vector3:
+	var base_r := _rim_radius(t)
+	return Vector3(cos(t) * base_r * 1.02, 0.0, sin(t) * base_r * 0.94)
+
+
+func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
+	var steps := 96
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Flat facets so ledges and broken shelves stay visible instead of being smoothed into a wall.
+	st.set_smooth_group(-1)
+	var snow_st := SurfaceTool.new()
+	snow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	var outer_top: Array[Vector3] = []
+	var lip_drop: Array[Vector3] = []
+	var cap_under: Array[Vector3] = []
+	for i in steps:
+		var t := float(i) / float(steps) * TAU
+		var anchor := _rim_anchor(t)
+		var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+		var top := _rim_top(t)
+		# Ledges stick into the pit only in a few places. Elsewhere the face stays a steep wall.
+		# Broken shelves: deep only where a lobe peaks, tapering out so the face is not a ring of steps.
+		var low := maxf(0.0, _shelf_push(t, 0) - 0.55) * 1.35
+		var mid := maxf(0.0, _shelf_push(t, 1) - 0.55) * 1.25
+		var high := maxf(0.0, _shelf_push(t, 2) - 0.55) * 1.15
+		# Extra broken shelves on the screen-right face.
+		var right_boost := exp(-pow(_ang_diff(t, 0.35) / 0.85, 2.0))
+		low += 1.35 * right_boost
+		mid += 1.10 * right_boost
+		high += 0.85 * right_boost
+		var wall := 0.12 + (_buttress(t, 0) + _rib(t, 0)) * 0.55
+		var wall1 := 0.08 + (_buttress(t, 1) + _rib(t, 1)) * 0.48
+		var wall2 := 0.16 + (_buttress(t, 2) + _rib(t, 2)) * 0.42
+		var jag := 0.55 * sin(t * 6.0 + 0.4) + 0.36 * sin(t * 11.0 - 0.7) + 0.22 * sin(t * 17.0 + 0.3)
+		jag += 0.45 * right_boost * sin(t * 9.0 + 1.1)
+		var rib_shift := _rib(t, 0) * 0.45 + _buttress(t, 1) * 0.32
+		var pts: Array[Vector3] = []
+		# Uneven shelf elevations so the face is broken ledges, not regular bands.
+		var y0 := 0.12 + 0.05 * sin(t * 5.0)
+		var y1 := 0.20 + 0.06 * sin(t * 3.0 + 0.4)
+		var y2 := 0.30 + 0.08 * sin(t * 7.0 - 0.5) + 0.04 * right_boost
+		var y3 := 0.38 + 0.07 * sin(t * 4.0 + 1.1)
+		var y4 := 0.46 + 0.09 * sin(t * 6.0 - 0.2)
+		var y5 := 0.58 + 0.08 * sin(t * 5.0 + 0.7)
+		var y6 := 0.66 + 0.07 * sin(t * 8.0)
+		var y7 := 0.74 + 0.06 * sin(t * 3.5 + 0.9)
+		var y8 := 0.82 + 0.05 * sin(t * 9.0 - 0.3)
+		var y9 := 0.90 + 0.04 * sin(t * 4.5)
+		# Steep dark face. Positive radial is outward, negative reaches into the pit.
+		pts.append(anchor + radial * (wall + 0.25 + rib_shift * 0.2) + Vector3(0, -0.35, 0))
+		pts.append(anchor + radial * (wall + rib_shift * 0.15) + Vector3(0, top * y0, 0))
+		pts.append(anchor + radial * (wall - low) + Vector3(0, top * y1, 0))
+		pts.append(anchor + radial * (wall - low - 0.15 * right_boost) + Vector3(0, top * y2, 0))
+		pts.append(anchor + radial * wall1 + Vector3(0, top * y3, 0))
+		pts.append(anchor + radial * (wall1 + 0.08 * jag) + Vector3(0, top * y4, 0))
+		pts.append(anchor + radial * (wall1 - mid) + Vector3(0, top * (y4 + 0.03), 0))
+		pts.append(anchor + radial * (wall1 - mid - 0.2 * right_boost) + Vector3(0, top * y5, 0))
+		pts.append(anchor + radial * wall2 + Vector3(0, top * y6, 0))
+		pts.append(anchor + radial * (wall2 + 0.1 * jag) + Vector3(0, top * y7, 0))
+		pts.append(anchor + radial * (wall2 - high) + Vector3(0, top * (y7 + 0.03), 0))
+		pts.append(anchor + radial * (wall2 - high - 0.15 * right_boost) + Vector3(0, top * y8, 0))
+		pts.append(anchor + radial * (wall2 + 0.05) + Vector3(0, top * y9, 0))
+		pts.append(anchor + radial * (wall2 + 0.02 + jag * 0.3) + Vector3(0, top - 0.55, 0))
+		# Jagged crest: rock teeth rise above the snow pockets so the rim silhouette stays dark.
+		var tooth := 0.35 + 0.55 * maxf(0.0, sin(t * 11.0 + 0.4)) + 0.30 * maxf(0.0, sin(t * 17.0 - 0.6))
+		tooth += 0.40 * right_boost
+		pts.append(anchor + radial * (0.15 + jag * 0.5 - 0.35 * right_boost) + Vector3(0, top + tooth * 0.15, 0))
+		pts.append(anchor + radial * (0.55 + jag + 0.35 * tooth) + Vector3(0, top + tooth, 0))
+		pts.append(anchor + radial * (0.25 + jag * 0.4) + Vector3(0, top + tooth * 0.35, 0))
+		rings.append(pts)
+		# Snow sits in the pockets between teeth, thin and mostly inward — not a pale outer slope.
+		var thick := 0.38 + 0.14 * sin(t * 3.0 + 0.5) + 0.08 * sin(t * 8.0)
+		thick *= 1.0 - 0.70 * exp(-pow(_ang_diff(t, 0.35) / 0.90, 2.0))
+		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, tooth * 0.55, 0) + radial * 0.05
+		var cap_h := 0.18 + 0.10 * sin(t * 4.0 + 0.3) + 0.06 * sin(t * 9.0)
+		outer_top.append(snow_lip + radial * thick + Vector3(0, cap_h, 0))
+		var inward := 0.55 + 0.20 * sin(t * 3.0 + 0.8) + 0.12 * sin(t * 7.0 - 0.4)
+		lip_drop.append(snow_lip - radial * inward + Vector3(0, 0.10 + 0.08 * sin(t * 5.0), 0))
+		cap_under.append(snow_lip + radial * thick + Vector3(0, cap_h - 0.45, 0))
+	for i in steps:
+		var j := (i + 1) % steps
+		var a: Array = rings[i]
+		var b: Array = rings[j]
+		for k in a.size() - 1:
+			var p0: Vector3 = a[k]
+			var p1: Vector3 = a[k + 1]
+			var p2: Vector3 = b[k + 1]
+			var p3: Vector3 = b[k]
+			st.add_vertex(p0)
+			st.add_vertex(p1)
+			st.add_vertex(p2)
+			st.add_vertex(p0)
+			st.add_vertex(p2)
+			st.add_vertex(p3)
+		var ti: Vector3 = a[a.size() - 1]
+		var tj: Vector3 = b[b.size() - 1]
+		var lift := Vector3(0, 0.08, 0)
+		snow_st.add_vertex(ti + lift)
+		snow_st.add_vertex(outer_top[j] + lift)
+		snow_st.add_vertex(outer_top[i] + lift)
+		snow_st.add_vertex(ti + lift)
+		snow_st.add_vertex(tj + lift)
+		snow_st.add_vertex(outer_top[j] + lift)
+		snow_st.add_vertex(ti + lift)
+		snow_st.add_vertex(lip_drop[j])
+		snow_st.add_vertex(lip_drop[i])
+		snow_st.add_vertex(ti + lift)
+		snow_st.add_vertex(tj + lift)
+		snow_st.add_vertex(lip_drop[j])
+		snow_st.add_vertex(outer_top[i] + lift)
+		snow_st.add_vertex(cap_under[j])
+		snow_st.add_vertex(cap_under[i])
+		snow_st.add_vertex(outer_top[i] + lift)
+		snow_st.add_vertex(outer_top[j] + lift)
+		snow_st.add_vertex(cap_under[j])
+		var ta := float(i) / float(steps) * TAU
+		var tb := float(j) / float(steps) * TAU
+		var shelf_pairs := [[3, 4, 0], [7, 8, 1], [11, 12, 2]]
+		for pair in shelf_pairs:
+			var lip_i: int = pair[0]
+			var wall_i: int = pair[1]
+			var level: int = pair[2]
+			if false and (_shelf_push(ta, level) > 1.7 or _shelf_push(tb, level) > 1.7):
+				var s0: Vector3 = a[lip_i] + Vector3(0, 0.06, 0)
+				var s1: Vector3 = a[wall_i] + Vector3(0, 0.06, 0)
+				var s2: Vector3 = b[wall_i] + Vector3(0, 0.06, 0)
+				var s3: Vector3 = b[lip_i] + Vector3(0, 0.06, 0)
+				snow_st.add_vertex(s0)
+				snow_st.add_vertex(s2)
+				snow_st.add_vertex(s1)
+				snow_st.add_vertex(s0)
+				snow_st.add_vertex(s3)
+				snow_st.add_vertex(s2)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = rock
+	parent.add_child(mi)
+	snow_st.generate_normals()
+	var sm := MeshInstance3D.new()
+	sm.mesh = snow_st.commit()
+	sm.material_override = snow
+	parent.add_child(sm)
+
+
 func _rebuild_canyon() -> void:
 	var old := get_node_or_null("Canyon")
 	if old:
@@ -590,125 +842,75 @@ func _rebuild_canyon() -> void:
 	var canyon := Node3D.new()
 	canyon.name = "Canyon"
 	add_child(canyon)
-	var rock := BuildingFactory3D.make_mat(Color(0.46, 0.40, 0.36), 0.94)
-	var rock_mid := BuildingFactory3D.make_mat(Color(0.38, 0.34, 0.32), 0.95)
-	var rock_dark := BuildingFactory3D.make_mat(Color(0.50, 0.40, 0.32), 0.96)
-	var strata := BuildingFactory3D.make_mat(Color(0.55, 0.48, 0.42), 0.93)
-	var wall_stone := BuildingFactory3D.make_mat(Color(0.50, 0.48, 0.46), 0.9)
-	var wall_dark := BuildingFactory3D.make_mat(Color(0.34, 0.32, 0.31), 0.92)
-	var wall_snow := BuildingFactory3D.make_mat(Color(0.86, 0.90, 0.95), 0.94)
-	var outer_snow := BuildingFactory3D.make_mat(Color(0.78, 0.84, 0.91), 0.96)
-	var rim_snow := BuildingFactory3D.make_mat(Color(0.90, 0.93, 0.97), 0.95)
 
-	# Town floor stays at y=0. A rocky cliff rises around it, and the defensive
-	# wall stands on that rim so the settlement reads as sitting down in a pit.
-	var cliff_in := 17.4
-	var cliff_out := 21.2
-	var cliff_h := 10.5
-	var wall_r := 23.6
-	var wall_h := 5.4
-	var wall_t := 2.8
+	var rock_mat := _rock_material(20.0)
+	var snow_cap := BuildingFactory3D.make_mat(Color(0.72, 0.74, 0.84), 0.92)
+	snow_cap.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var snow_mat := ShaderMaterial.new()
+	snow_mat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
+	snow_mat.set_shader_parameter("snow_base", Color(0.62, 0.64, 0.76))
+	snow_mat.set_shader_parameter("snow_cool", Color(0.50, 0.54, 0.68))
+	snow_mat.set_shader_parameter("snow_warm", Color(0.74, 0.75, 0.84))
 
-	# one tall cliff face, with a low talus at the foot, so it does not read as bleachers
-	var steps := [
-		[cliff_in, cliff_out, cliff_h, rock_dark],
-	]
-	for step in steps:
-		var inner: float = step[0]
-		var outer: float = step[1]
-		var h: float = step[2]
-		var mat: Material = step[3]
-		var mid := (inner + outer) * 0.5
-		var thick := outer - inner
-		var span := outer * 2.0
-		var boxes := [
-			[Vector3(0, h * 0.5, -mid), Vector3(span, h, thick)],
-			[Vector3(0, h * 0.5, mid), Vector3(span, h, thick)],
-			[Vector3(-mid, h * 0.5, 0), Vector3(thick, h, span)],
-			[Vector3(mid, h * 0.5, 0), Vector3(thick, h, span)],
-		]
-		for b in boxes:
-			canyon.add_child(BuildingFactory3D.box(b[1], mat, b[0]))
+	_add_canyon_cliff(canyon, rock_mat, snow_cap)
 
-	# snow ledge along the cliff lip
-	var lip := (cliff_in + cliff_out) * 0.5
-	var lip_t := cliff_out - cliff_in + 0.4
-	canyon.add_child(BuildingFactory3D.box(Vector3(cliff_out * 2.0 + 0.4, 0.32, lip_t), rim_snow, Vector3(0, cliff_h + 0.1, -lip)))
-	canyon.add_child(BuildingFactory3D.box(Vector3(cliff_out * 2.0 + 0.4, 0.32, lip_t), rim_snow, Vector3(0, cliff_h + 0.1, lip)))
-	canyon.add_child(BuildingFactory3D.box(Vector3(lip_t, 0.32, cliff_out * 2.0 + 0.4), rim_snow, Vector3(-lip, cliff_h + 0.1, 0)))
-	canyon.add_child(BuildingFactory3D.box(Vector3(lip_t, 0.32, cliff_out * 2.0 + 0.4), rim_snow, Vector3(lip, cliff_h + 0.1, 0)))
+	# Outer snow is the plateau the canyon is cut into, almost level with the rim.
+	var ost := SurfaceTool.new()
+	ost.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var outer_steps := 112
+	# Outer snow hugs the lip but sits below the crest so interior shots hit rock, not a pale ramp.
+	var rings := [0.0, 3.5, 9.0, 18.0, 32.0, 48.0]
+	var grid: Array = []
+	for rr in rings:
+		var ring: Array[Vector3] = []
+		for i in outer_steps:
+			var t := float(i) / float(outer_steps) * TAU
+			var anchor := _rim_anchor(t)
+			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+			var thick := 1.4 + 0.55 * sin(t * 3.0 + 0.5) + 0.28 * sin(t * 7.0)
+			thick += 1.2 * exp(-pow(_ang_diff(t, 0.35) / 0.90, 2.0))
+			var lip := anchor + radial * (0.25 + 0.15 * sin(t * 11.0))
+			var p := lip + radial * (thick + float(rr))
+			var h := _rim_top(t) - 3.2 - 0.08 * float(rr) - 1.1 * exp(-pow(_ang_diff(t, 0.35) / 0.90, 2.0))
+			h += 0.35 * sin(p.x * 0.16 + 0.4) * cos(p.z * 0.14) * clampf(float(rr) / 8.0, 0.0, 1.0)
+			h += 0.18 * sin(p.x * 0.33 - p.z * 0.21) * clampf(float(rr) / 10.0, 0.0, 1.0)
+			ring.append(Vector3(p.x, h, p.z))
+		grid.append(ring)
+	for r_i in rings.size() - 1:
+		var a_ring: Array = grid[r_i]
+		var b_ring: Array = grid[r_i + 1]
+		for i in outer_steps:
+			var j := (i + 1) % outer_steps
+			ost.add_vertex(a_ring[i])
+			ost.add_vertex(b_ring[i])
+			ost.add_vertex(b_ring[j])
+			ost.add_vertex(a_ring[i])
+			ost.add_vertex(b_ring[j])
+			ost.add_vertex(a_ring[j])
+	ost.generate_normals()
+	var outer_mi := MeshInstance3D.new()
+	outer_mi.mesh = ost.commit()
+	outer_mi.material_override = snow_mat
+	canyon.add_child(outer_mi)
 
-	# thick defensive wall standing on the rim
-	var wall_base := cliff_h
-	var spans := [
-		[Vector3(0, wall_base + wall_h * 0.5, -wall_r), Vector3(wall_r * 2.0 + wall_t, wall_h, wall_t)],
-		[Vector3(0, wall_base + wall_h * 0.5, wall_r), Vector3(wall_r * 2.0 + wall_t, wall_h, wall_t)],
-		[Vector3(-wall_r, wall_base + wall_h * 0.5, 0), Vector3(wall_t, wall_h, wall_r * 2.0)],
-		[Vector3(wall_r, wall_base + wall_h * 0.5, 0), Vector3(wall_t, wall_h, wall_r * 2.0)],
-	]
-	for span in spans:
-		canyon.add_child(BuildingFactory3D.box(span[1], wall_stone, span[0]))
-		var cap: Vector3 = span[1]
-		canyon.add_child(BuildingFactory3D.box(Vector3(cap.x + 0.35, 0.32, cap.z + 0.35), wall_snow, span[0] + Vector3(0, wall_h * 0.5 + 0.1, 0)))
-		# darker course lines
-		for course in [0.28, 0.62]:
-			var cy: float = wall_base + wall_h * course
-			var band := Vector3(cap.x + 0.06, 0.16, cap.z + 0.06)
-			canyon.add_child(BuildingFactory3D.box(band, wall_dark, Vector3(span[0].x, cy, span[0].z)))
+	for i in 12:
+		var ang := float(i) * TAU / 12.0 + 0.35
+		var anchor := _rim_anchor(ang)
+		var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+		var pos := anchor + radial * (5.0 + float(i % 3) * 0.9)
+		pos.y = _rim_top(ang) - 0.1
+		_spawn_glb_on(canyon, "res://assets/kenney/nature/tree_pineTallA.glb", pos, 2.2 + float(i % 3) * 0.25, ang)
 
-	# battlements
-	var merlon_y := wall_base + wall_h + 0.55
-	for i in 11:
-		var t := -18.0 + float(i) * 3.6
-		for side in [-1.0, 1.0]:
-			canyon.add_child(BuildingFactory3D.box(Vector3(1.15, 1.15, wall_t + 0.15), wall_stone, Vector3(t, merlon_y, side * wall_r)))
-			canyon.add_child(BuildingFactory3D.box(Vector3(1.25, 0.18, wall_t + 0.25), wall_snow, Vector3(t, merlon_y + 0.62, side * wall_r)))
-			canyon.add_child(BuildingFactory3D.box(Vector3(wall_t + 0.15, 1.15, 1.15), wall_stone, Vector3(side * wall_r, merlon_y, t)))
-			canyon.add_child(BuildingFactory3D.box(Vector3(wall_t + 0.25, 0.18, 1.25), wall_snow, Vector3(side * wall_r, merlon_y + 0.62, t)))
-
-
-	# gate towers on the near wall
-	for gx in [-3.0, 3.0]:
-		canyon.add_child(BuildingFactory3D.box(Vector3(2.2, wall_h + 2.6, 3.2), wall_dark, Vector3(gx, wall_base + (wall_h + 2.6) * 0.5, wall_r)))
-		canyon.add_child(BuildingFactory3D.box(Vector3(2.6, 0.28, 3.6), wall_snow, Vector3(gx, wall_base + wall_h + 2.7, wall_r)))
-	canyon.add_child(BuildingFactory3D.box(Vector3(3.6, 3.2, 0.4), BuildingFactory3D.make_mat(Color(0.32, 0.20, 0.11)), Vector3(0, wall_base + 1.6, wall_r - 0.2)))
-
-	# raised snowy wilderness outside the wall
-	var outer := 48.0
-	var rise := cliff_h
-	var outers := [
-		[Vector3(0, rise * 0.5, -(cliff_out + outer) * 0.5), Vector3(outer * 2.0, rise, outer - cliff_out)],
-		[Vector3(0, rise * 0.5, (cliff_out + outer) * 0.5), Vector3(outer * 2.0, rise, outer - cliff_out)],
-		[Vector3(-(cliff_out + outer) * 0.5, rise * 0.5, 0), Vector3(outer - cliff_out, rise, cliff_out * 2.0)],
-		[Vector3((cliff_out + outer) * 0.5, rise * 0.5, 0), Vector3(outer - cliff_out, rise, cliff_out * 2.0)],
-	]
-	for span in outers:
-		canyon.add_child(BuildingFactory3D.box(span[1], outer_snow, span[0]))
-
-	var far := 64.0
-	var high := 12.5
-	var fars := [
-		[Vector3(0, high * 0.5, -(outer + far) * 0.5), Vector3(far * 2.0, high, far - outer)],
-		[Vector3(0, high * 0.5, (outer + far) * 0.5), Vector3(far * 2.0, high, far - outer)],
-		[Vector3(-(outer + far) * 0.5, high * 0.5, 0), Vector3(far - outer, high, outer * 2.0)],
-		[Vector3((outer + far) * 0.5, high * 0.5, 0), Vector3(far - outer, high, outer * 2.0)],
-	]
-	for span in fars:
-		canyon.add_child(BuildingFactory3D.box(span[1], rock_mid, span[0]))
-		var cap2: Vector3 = span[1]
-		canyon.add_child(BuildingFactory3D.box(Vector3(cap2.x, 0.4, cap2.z), rim_snow, span[0] + Vector3(0, high * 0.5, 0)))
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	for i in 16:
-		var ang := float(i) * TAU / 16.0 + 0.15
-		var rad := 28.0 + float(i % 3) * 4.0
-		var pos := Vector3(cos(ang) * rad, rise, sin(ang) * rad)
-		_spawn_glb_on(canyon, "res://assets/kenney/nature/tree_pineTallA.glb", pos, 3.2 + float(i % 3) * 0.35, ang)
+	# Trees down on the lower snow, close to the cliff foot.
 	for i in 8:
-		var ang := float(i) * TAU / 8.0 + 0.5
-		var pos := Vector3(cos(ang) * 36.0, rise, sin(ang) * 36.0)
-		_spawn_glb_on(canyon, "res://assets/kenney/nature/rock_largeA.glb", pos, 4.2, ang)
+		var ang := float(i) * TAU / 8.0 + 0.7
+		var anchor := _rim_anchor(ang)
+		var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+		var pos := anchor - radial * (2.4 + float(i % 3) * 0.5)
+		pos.y = 0.0
+		if Vector2(pos.x, pos.z).length() < 13.2:
+			continue
+		_spawn_glb_on(canyon, "res://assets/kenney/nature/tree_pineTallA.glb", pos, 1.5 + float(i % 3) * 0.2, ang)
 
 
 func _spawn_glb_on(parent: Node3D, path: String, pos: Vector3, scale: float, yaw: float) -> void:
@@ -840,12 +1042,12 @@ func _rebuild_drifts() -> void:
 		var rad := rng.randf_range(6.5, 16.2)
 		var m := MeshInstance3D.new()
 		var sph := SphereMesh.new()
-		sph.radius = rng.randf_range(0.7, 1.6)
+		sph.radius = rng.randf_range(0.35, 0.7)
 		sph.height = sph.radius * 2.0
 		m.mesh = sph
 		m.material_override = drift if i % 2 == 0 else drift_cool
 		m.position = Vector3(cos(ang) * rad, 0.02, sin(ang) * rad)
-		m.scale = Vector3(rng.randf_range(1.3, 2.2), 0.16, rng.randf_range(0.8, 1.4))
+		m.scale = Vector3(rng.randf_range(0.9, 1.4), 0.10, rng.randf_range(0.6, 1.0))
 		m.rotation.y = rng.randf() * TAU
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
