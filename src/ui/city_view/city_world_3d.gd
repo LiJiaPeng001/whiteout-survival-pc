@@ -11,7 +11,7 @@ const DEFAULT_DIST := 23.0
 const PITCH_DEG := -50.0
 const YAW_DEG := 38.0
 const ENTRANCE_T := 1.95
-const ENTRANCE_HALF := 0.42
+const ENTRANCE_HALF := 0.32
 
 var _buildings: Dictionary = {} # uid -> Node3D
 var _selected_uid := ""
@@ -827,12 +827,12 @@ func _rim_radius(t: float) -> float:
 	r -= 0.95 * right_arc
 	# Lower-left mouth: open a narrow bay, then pinch flanks so walls funnel in.
 	var entrance := exp(-pow(_ang_diff(t, ENTRANCE_T) / ENTRANCE_HALF, 2.0))
-	r += 1.6 * entrance
+	r += 0.9 * entrance
 	# Flank pinch — walls gradually tuck toward the mouth (严丝合缝 gap).
-	var pinch_l := exp(-pow(_ang_diff(t, ENTRANCE_T - ENTRANCE_HALF - 0.35) / 0.55, 2.0))
-	var pinch_r := exp(-pow(_ang_diff(t, ENTRANCE_T + ENTRANCE_HALF + 0.35) / 0.55, 2.0))
-	r -= 2.8 * pinch_l
-	r -= 2.8 * pinch_r
+	var pinch_l := exp(-pow(_ang_diff(t, ENTRANCE_T - ENTRANCE_HALF - 0.28) / 0.48, 2.0))
+	var pinch_r := exp(-pow(_ang_diff(t, ENTRANCE_T + ENTRANCE_HALF + 0.28) / 0.48, 2.0))
+	r -= 4.6 * pinch_l
+	r -= 4.6 * pinch_r
 	r += 1.20 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
 	r += 0.85 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
 	# Stretch the pit toward upper-right (NE, t~5.5) away from the SW mouth.
@@ -1742,7 +1742,8 @@ func _build_edge_wall(parent: Node3D, rock: Material, snow: Material, t0: float,
 
 
 func _add_canyon_entrance_wall(parent: Node3D, rock: Material, snow: Material) -> void:
-	# SW funnel mouth: cheeks converge onto the posts; gate spans exact rim gap.
+	# Compact gate seated on the rim chord between pinched left/right cheeks.
+	# No multi-step cheek slabs — cliff mesh pinch does the funnel; posts kiss the rim.
 	var root := Node3D.new()
 	root.name = "CanyonEntrance"
 	parent.add_child(root)
@@ -1758,13 +1759,12 @@ func _add_canyon_entrance_wall(parent: Node3D, rock: Material, snow: Material) -
 		tangent = Vector3(-radial.z, 0.0, radial.x)
 	else:
 		tangent = tangent.normalized()
-	# Gate center sits on the mouth chord between the two rim cheeks.
-	var gate_pos: Vector3 = (left_rim + right_rim) * 0.5 - radial * 0.05
+	var gate_pos: Vector3 = (left_rim + right_rim) * 0.5 - radial * 0.08
 	var yaw := atan2(radial.x, radial.z)
 	var span: float = left_rim.distance_to(right_rim)
-	# Opening is most of the chord; wings seat into the rock (overlap).
-	var opening_w: float = clampf(span * 0.55, 3.8, 6.0)
-	var wall_span: float = span + 4.5
+	# Curtain almost fills the chord; ends bury slightly into rim rock.
+	var opening_w: float = clampf(span * 0.62, 3.2, 5.0)
+	var wall_span: float = span + 0.9
 
 	var stone := BuildingFactory3D.make_mat(Color(0.40, 0.42, 0.46), 0.90)
 	var stone_warm := BuildingFactory3D.make_mat(Color(0.48, 0.44, 0.38), 0.88)
@@ -1772,102 +1772,92 @@ func _add_canyon_entrance_wall(parent: Node3D, rock: Material, snow: Material) -
 	var wood_dark := BuildingFactory3D.make_mat(Color(0.12, 0.08, 0.05), 0.78)
 	var lamp_mat := BuildingFactory3D.make_mat(Color(1.0, 0.72, 0.35), 0.2, 0.0, Color(1.0, 0.55, 0.2), 2.6)
 
-	# Converging rock cheeks: from deep-inside (wide) to mouth posts (tight).
+	# Single compact rock abutment per side, seated on the rim points (flush).
 	for side in [-1.0, 1.0]:
-		var post: Vector3 = left_rim if side < 0.0 else right_rim
-		var deep: Vector3 = mid_rim - radial * 14.0 + tangent * (side * 9.0)
-		for k in 4:
-			var u := float(k) / 3.0
-			var p: Vector3 = deep.lerp(post, u)
-			# Nudge last segment onto the post so it kisses the curtain end.
-			if k == 3:
-				p = post + radial * 0.4 + tangent * (side * 0.6)
-			var cheek := MeshInstance3D.new()
-			cheek.name = ("EntranceLeftCheek_%d" % k) if side < 0.0 else ("EntranceRightCheek_%d" % k)
-			var cm := BoxMesh.new()
-			var w: float = lerpf(5.0, 2.6, u)
-			var h: float = lerpf(6.0, 4.8, u)
-			var d: float = lerpf(5.5, 3.4, u)
-			cm.size = Vector3(w, h, d)
-			cheek.mesh = cm
-			cheek.material_override = rock
-			cheek.position = p + Vector3(0, h * 0.42, 0)
-			cheek.rotation.y = yaw + side * lerpf(0.65, 0.08, u)
-			root.add_child(cheek)
-		
-	# Stone curtain wings — total wall_span so ends bury into cheek rock.
-	var wing_w: float = (wall_span - opening_w) * 0.5
+		var rim_pt: Vector3 = left_rim if side < 0.0 else right_rim
+		var abut := MeshInstance3D.new()
+		abut.name = "EntranceAbutL" if side < 0.0 else "EntranceAbutR"
+		var am := BoxMesh.new()
+		am.size = Vector3(2.4, 5.2, 2.8)
+		abut.mesh = am
+		abut.material_override = rock
+		abut.position = rim_pt - radial * 0.15 + tangent * (side * 0.2) + Vector3(0, 2.55, 0)
+		abut.rotation.y = yaw + side * 0.12
+		root.add_child(abut)
+
+	var wing_w: float = maxf((wall_span - opening_w) * 0.5, 0.9)
 	for side in [-1.0, 1.0]:
 		var seg := MeshInstance3D.new()
 		seg.name = "EntranceCurtainL" if side < 0.0 else "EntranceCurtainR"
 		var smesh := BoxMesh.new()
-		smesh.size = Vector3(maxi(wing_w, 1.2), 4.2, 1.9)
+		smesh.size = Vector3(wing_w, 3.9, 1.55)
 		seg.mesh = smesh
 		seg.material_override = stone
 		var mid_t: float = side * (opening_w * 0.5 + wing_w * 0.5)
-		seg.position = gate_pos + tangent * mid_t + Vector3(0, 2.1, 0)
+		seg.position = gate_pos + tangent * mid_t + Vector3(0, 1.95, 0)
 		seg.rotation.y = yaw
 		root.add_child(seg)
 		var lip := MeshInstance3D.new()
 		var lm := BoxMesh.new()
-		lm.size = Vector3(maxi(wing_w, 1.2) * 0.98, 0.55, 0.55)
+		lm.size = Vector3(wing_w * 0.96, 0.4, 0.45)
 		lip.mesh = lm
 		lip.material_override = stone_warm
-		lip.position = seg.position + radial * 0.7 + Vector3(0, 2.25, 0)
+		lip.position = seg.position + radial * 0.55 + Vector3(0, 2.05, 0)
 		lip.rotation.y = yaw
 		root.add_child(lip)
 
 	var lintel := MeshInstance3D.new()
 	var lim := BoxMesh.new()
-	lim.size = Vector3(opening_w + 1.2, 1.2, 2.0)
+	lim.size = Vector3(opening_w + 0.9, 1.05, 1.7)
 	lintel.mesh = lim
 	lintel.material_override = stone_warm
-	lintel.position = gate_pos + Vector3(0, 4.0, 0)
+	lintel.position = gate_pos + Vector3(0, 3.75, 0)
 	lintel.rotation.y = yaw
 	root.add_child(lintel)
 
 	var recess := MeshInstance3D.new()
 	var rm := BoxMesh.new()
-	rm.size = Vector3(opening_w - 0.25, 3.3, 0.3)
+	rm.size = Vector3(opening_w - 0.2, 3.1, 0.28)
 	recess.mesh = rm
 	recess.material_override = wood_dark
-	recess.position = gate_pos - radial * 0.4 + Vector3(0, 1.7, 0)
+	recess.position = gate_pos - radial * 0.35 + Vector3(0, 1.6, 0)
 	recess.rotation.y = yaw
 	root.add_child(recess)
 	for side in [-1.0, 1.0]:
 		var door := MeshInstance3D.new()
 		var dm := BoxMesh.new()
-		dm.size = Vector3(opening_w * 0.26, 2.85, 0.18)
+		dm.size = Vector3(opening_w * 0.26, 2.7, 0.16)
 		door.mesh = dm
 		door.material_override = wood
-		door.position = gate_pos + radial * 0.25 + tangent * (side * opening_w * 0.2) + Vector3(0, 1.5, 0)
-		door.rotation.y = yaw + side * 0.35
+		door.position = gate_pos + radial * 0.22 + tangent * (side * opening_w * 0.2) + Vector3(0, 1.4, 0)
+		door.rotation.y = yaw + side * 0.32
 		root.add_child(door)
 
 	for side in [-1.0, 1.0]:
 		var post := MeshInstance3D.new()
 		post.name = "GatePost_%s" % ("L" if side < 0.0 else "R")
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.6
-		cyl.bottom_radius = 0.75
-		cyl.height = 4.8
+		cyl.top_radius = 0.5
+		cyl.bottom_radius = 0.65
+		cyl.height = 4.4
 		cyl.radial_segments = 8
 		post.mesh = cyl
 		post.material_override = stone
-		post.position = gate_pos + tangent * (side * opening_w * 0.5) + Vector3(0, 2.4, 0)
+		# Posts at opening edges — abutments sit outside so curtain ends meet rock.
+		post.position = gate_pos + tangent * (side * opening_w * 0.5) + Vector3(0, 2.2, 0)
 		root.add_child(post)
 		var lamp := MeshInstance3D.new()
 		var lpm := SphereMesh.new()
-		lpm.radius = 0.15
-		lpm.height = 0.3
+		lpm.radius = 0.14
+		lpm.height = 0.28
 		lamp.mesh = lpm
 		lamp.material_override = lamp_mat
-		lamp.position = post.position + radial * 0.9 + Vector3(0, 0.1, 0)
+		lamp.position = post.position + radial * 0.8 + Vector3(0, 0.05, 0)
 		root.add_child(lamp)
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.68, 0.32)
-		light.light_energy = 1.35
-		light.omni_range = 6.0
+		light.light_energy = 1.3
+		light.omni_range = 5.5
 		light.position = lamp.position
 		root.add_child(light)
 
