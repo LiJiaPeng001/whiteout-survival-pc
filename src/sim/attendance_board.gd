@@ -47,8 +47,11 @@ func today_key() -> String:
 
 
 func yesterday_key() -> String:
-	var unix := Time.get_unix_time_from_system() - 86400.0
-	var d := Time.get_datetime_dict_from_unix_time(int(unix))
+	# Unix timestamps are UTC. Shift by the local zone before taking the date,
+	# otherwise Shanghai mornings before 08:00 treat the day before yesterday as yesterday.
+	var bias_minutes := int(Time.get_time_zone_from_system().get("bias", 0))
+	var local_unix := Time.get_unix_time_from_system() + float(bias_minutes * 60) - 86400.0
+	var d := Time.get_datetime_dict_from_unix_time(int(local_unix))
 	return "%04d-%02d-%02d" % [int(d.year), int(d.month), int(d.day)]
 
 
