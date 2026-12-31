@@ -5,6 +5,59 @@ extends RefCounted
 const TILE := 2.0
 
 
+
+static func _kit_texture(kit: String) -> Texture2D:
+	var path := "res://assets/kenney/%s/Textures/colormap.png" % kit
+	if ResourceLoader.exists(path):
+		return load(path)
+	return null
+
+
+static func paint_kenney(node: Node, kit: String) -> void:
+	var tex := _kit_texture(kit)
+	if tex == null:
+		return
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var mat: Material = mi.get_active_material(i)
+				if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture == null:
+					var bm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					bm.albedo_texture = tex
+					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+					mi.set_surface_override_material(i, bm)
+	for child in node.get_children():
+		paint_kenney(child, kit)
+
+
+static func spawn_kenney(parent: Node3D, path: String, pos: Vector3, yaw_deg: float = 0.0, scale: float = 1.0, kit: String = "holiday") -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var packed: PackedScene = load(path)
+	if packed == null:
+		return null
+	var node: Node3D = packed.instantiate()
+	node.position = pos
+	node.rotation.y = deg_to_rad(yaw_deg)
+	node.scale = Vector3.ONE * scale
+	parent.add_child(node)
+	paint_kenney(node, kit)
+	return node
+
+
+static func add_log_cabin(root: Node3D, scale: float, roof_file: String, front: String, side_a: String, side_b: String) -> void:
+	var h := "res://assets/kenney/holiday/"
+	spawn_kenney(root, h + "floor-wood.glb", Vector3.ZERO, 0.0, scale)
+	spawn_kenney(root, h + front, Vector3.ZERO, 0.0, scale)
+	spawn_kenney(root, h + "cabin-wall.glb", Vector3.ZERO, 180.0, scale)
+	spawn_kenney(root, h + side_a, Vector3.ZERO, 90.0, scale)
+	spawn_kenney(root, h + side_b, Vector3.ZERO, -90.0, scale)
+	spawn_kenney(root, h + roof_file, Vector3(0, scale, 0), 0.0, scale)
+	for yaw in [0.0, 90.0, 180.0, 270.0]:
+		spawn_kenney(root, h + "cabin-corner-logs.glb", Vector3.ZERO, yaw, scale)
+
+
 static func make_mat(color: Color, roughness: float = 0.82, metallic: float = 0.0, emission: Color = Color(0, 0, 0, 0), emission_energy: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -174,154 +227,194 @@ static func build(building_id: String, name_zh: String, map_size: Vector2) -> No
 
 
 static func _build_hearth(root: Node3D, name_zh: String) -> void:
-	var stone := make_mat(Color(0.45, 0.43, 0.41), 0.92)
-	var dark := make_mat(Color(0.12, 0.1, 0.09), 0.7)
-	var metal := make_mat(Color(0.5, 0.5, 0.55), 0.3, 0.65)
-	var snow := make_mat(Color(0.9, 0.94, 0.98), 0.96)
-	var fire_hi := make_mat(Color(1.0, 0.9, 0.35), 0.15, 0.0, Color(1.0, 0.6, 0.05), 8.0)
-	var fire_mid := make_mat(Color(1.0, 0.4, 0.05), 0.2, 0.0, Color(1.0, 0.3, 0.0), 6.5)
-	var fire_lo := make_mat(Color(0.85, 0.15, 0.0), 0.25, 0.0, Color(0.8, 0.1, 0.0), 4.0)
+	var stone := make_mat(Color(0.40, 0.38, 0.36), 0.94)
+	var stone_dark := make_mat(Color(0.26, 0.24, 0.23), 0.9)
+	var iron := make_mat(Color(0.22, 0.22, 0.24), 0.35, 0.7)
+	var soot := make_mat(Color(0.06, 0.05, 0.05), 0.8)
+	var fire_hi := make_mat(Color(1.0, 0.78, 0.22), 0.2, 0.0, Color(1.0, 0.55, 0.05), 7.0)
+	var fire_mid := make_mat(Color(1.0, 0.38, 0.05), 0.25, 0.0, Color(1.0, 0.28, 0.02), 5.5)
+	var fire_lo := make_mat(Color(0.75, 0.12, 0.02), 0.3, 0.0, Color(0.7, 0.08, 0.0), 3.2)
 
-	# stone platform
-	root.add_child(box(Vector3(4.0, 0.28, 4.0), stone, Vector3(0, 0.14, 0)))
-	root.add_child(cyl(2.1, 0.1, snow, Vector3(0, 0.3, 0), 18))
-	# square forge body (not a plain drum)
-	root.add_child(box(Vector3(2.6, 1.8, 2.2), stone, Vector3(0, 1.15, -0.15)))
-	root.add_child(box(Vector3(2.8, 0.2, 2.4), metal, Vector3(0, 2.1, -0.15)))
-	# back wall taller with chimney
-	root.add_child(box(Vector3(1.2, 2.4, 0.45), stone, Vector3(0, 1.9, -1.1)))
-	root.add_child(box(Vector3(0.7, 1.5, 0.7), stone, Vector3(0, 3.2, -1.1)))
-	root.add_child(box(Vector3(0.9, 0.18, 0.9), metal, Vector3(0, 3.95, -1.1)))
-	# deep fire mouth opening toward +Z / camera
-	root.add_child(box(Vector3(1.6, 1.2, 0.25), dark, Vector3(0, 1.1, 0.95)))
-	# interior ember bed
-	var ember := box(Vector3(1.3, 0.45, 1.0), fire_lo, Vector3(0, 0.7, 0.2))
+	# heavy stone plinth
+	root.add_child(cyl(2.35, 0.32, stone_dark, Vector3(0, 0.16, 0), 10))
+	root.add_child(cyl(2.05, 0.22, stone, Vector3(0, 0.4, 0), 10))
+	# furnace drum, octagonal, no house roof
+	root.add_child(cyl(1.55, 2.15, stone, Vector3(0, 1.5, 0), 8))
+	# iron bands
+	root.add_child(cyl(1.62, 0.16, iron, Vector3(0, 0.85, 0), 8))
+	root.add_child(cyl(1.62, 0.16, iron, Vector3(0, 2.15, 0), 8))
+	# stepped stone crown instead of a roof
+	root.add_child(cyl(1.25, 0.38, stone_dark, Vector3(0, 2.7, 0), 8))
+	root.add_child(cyl(0.85, 0.32, stone, Vector3(0, 3.02, 0), 8))
+	# chimney stack from the crown
+	root.add_child(cyl(0.38, 1.35, stone_dark, Vector3(0, 3.8, -0.15), 8))
+	root.add_child(cyl(0.5, 0.16, iron, Vector3(0, 4.5, -0.15), 8))
+
+	# arched fire mouth on +Z, then the whole furnace is yawed toward the camera
+	var mouth := Node3D.new()
+	mouth.name = "Mouth"
+	root.add_child(mouth)
+	mouth.add_child(box(Vector3(1.35, 1.15, 0.35), soot, Vector3(0, 1.15, 1.42)))
+	# arch stones
+	mouth.add_child(box(Vector3(0.28, 1.25, 0.32), stone_dark, Vector3(-0.78, 1.15, 1.5)))
+	mouth.add_child(box(Vector3(0.28, 1.25, 0.32), stone_dark, Vector3(0.78, 1.15, 1.5)))
+	for i in 7:
+		var a := PI * (0.12 + 0.76 * float(i) / 6.0)
+		var ax := cos(a) * 0.78
+		var ay := 1.55 + sin(a) * 0.55
+		var stone_bit := box(Vector3(0.32, 0.26, 0.34), stone, Vector3(ax, ay, 1.52))
+		stone_bit.rotation.z = a - PI * 0.5
+		mouth.add_child(stone_bit)
+	# iron lintel ring hint
+	mouth.add_child(box(Vector3(1.9, 0.12, 0.18), iron, Vector3(0, 0.52, 1.55)))
+
+	var ember := box(Vector3(1.15, 0.42, 0.46), fire_lo, Vector3(0, 0.78, 1.34))
 	ember.name = "Ember"
-	root.add_child(ember)
-	# BIG flames sticking out of the mouth toward the camera
+	mouth.add_child(ember)
+
 	var flame_root := Node3D.new()
 	flame_root.name = "Flames"
-	flame_root.position = Vector3(0, 1.0, 1.15)
-	for i in 6:
-		var f := cone(0.38 - i * 0.035, 1.4 + (i % 3) * 0.3, fire_hi if i % 2 == 0 else fire_mid, Vector3((i - 2.5) * 0.18, 0.7, 0.15 + (i % 2) * 0.1))
+	flame_root.position = Vector3(0, 0.85, 1.32)
+	for i in 5:
+		var h := 1.05 + float(i % 3) * 0.22
+		var f := cone(0.26, h, fire_hi if i % 2 == 0 else fire_mid, Vector3((i - 2) * 0.2, h * 0.42, 0.08))
 		f.name = "Flame%d" % i
 		flame_root.add_child(f)
-	flame_root.add_child(box(Vector3(1.2, 0.7, 0.35), fire_hi, Vector3(0, 0.25, 0.2)))
-	root.add_child(flame_root)
-	# metal grate at mouth
-	for i in 5:
-		root.add_child(box(Vector3(0.07, 0.85, 0.07), metal, Vector3(-0.5 + i * 0.25, 0.85, 1.2)))
-	# coal pile beside
-	root.add_child(cyl(0.45, 0.35, dark, Vector3(-1.5, 0.4, 0.8), 10))
+	mouth.add_child(flame_root)
 
 	var fire_fx := _fire_particles()
 	fire_fx.name = "FireFX"
-	fire_fx.position = Vector3(0, 1.5, 1.25)
-	root.add_child(fire_fx)
+	fire_fx.position = Vector3(0, 1.15, 1.35)
+	mouth.add_child(fire_fx)
+
 	var smoke := _smoke_particles(true)
 	smoke.name = "SmokeFX"
-	smoke.position = Vector3(0, 4.15, -1.1)
+	smoke.position = Vector3(0, 4.7, -0.15)
 	root.add_child(smoke)
 	var puff_root := Node3D.new()
 	puff_root.name = "SmokePuffs"
-	puff_root.position = Vector3(0, 4.2, -1.1)
-	var smoke_mat := make_mat(Color(0.78, 0.8, 0.84, 0.5), 1.0)
+	puff_root.position = Vector3(0, 4.75, -0.15)
+	var smoke_mat := make_mat(Color(0.72, 0.74, 0.78, 0.55), 1.0)
 	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in 5:
-		puff_root.add_child(cyl(0.28 + i * 0.09, 0.22, smoke_mat, Vector3(0.1 * (i % 3 - 1), 0.3 + i * 0.38, -0.06 * i), 8))
+	for i in 4:
+		var plume := cyl(0.16 + i * 0.07, 0.55, smoke_mat, Vector3(0.08 * i, 0.35 + i * 0.5, 0.04 * i), 8, 0.22 + i * 0.08)
+		plume.name = "Plume%d" % i
+		puff_root.add_child(plume)
 	root.add_child(puff_root)
 
 	var light := OmniLight3D.new()
 	light.name = "FireLight"
-	light.light_color = Color(1.0, 0.5, 0.15)
-	light.light_energy = 7.0
-	light.omni_range = 16.0
-	light.position = Vector3(0, 1.4, 1.4)
-	root.add_child(light)
+	light.light_color = Color(1.0, 0.48, 0.12)
+	light.light_energy = 6.5
+	light.omni_range = 14.0
+	light.position = Vector3(0, 1.3, 1.8)
+	mouth.add_child(light)
 
-	add_collision(root, Vector3(4.4, 4.2, 4.4))
+
+	# firewood and stones around the furnace
+	spawn_kenney(root, "res://assets/kenney/nature/log_stack.glb", Vector3(-2.15, 0.0, 0.7), 70.0, 3.4, "nature")
+	spawn_kenney(root, "res://assets/kenney/nature/campfire_stones.glb", Vector3(1.9, 0.0, 1.5), 15.0, 3.2, "nature")
+	spawn_kenney(root, "res://assets/kenney/holiday/lantern.glb", Vector3(-1.8, 0.0, 1.7), 20.0, 0.85)
+
+	# Face the mouth toward the town camera (yaw ~38 deg).
+	root.rotation.y = deg_to_rad(38.0)
+
+	add_collision(root, Vector3(4.6, 4.6, 4.6))
 	add_nameplate(root, name_zh)
 	var plate: Node3D = root.get_node("Nameplate")
-	plate.position = Vector3(0, 0.02, 2.35)
-	selection_ring(root, 2.4)
-
+	plate.position = Vector3(1.7, 0.02, 2.5)
+	selection_ring(root, 2.45)
 
 static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> void:
-	var wood := make_mat(Color(0.62, 0.26, 0.18), 0.8)
-	var dark := make_mat(Color(0.25, 0.1, 0.08), 0.75)
-	var snow := make_mat(Color(0.92, 0.95, 0.98), 0.96)
-	var glow := make_mat(Color(1.0, 0.78, 0.28), 0.35, 0.0, Color(1.0, 0.6, 0.15), 2.4)
-	var iron := make_mat(Color(0.16, 0.16, 0.18), 0.4, 0.5)
-	var board := make_mat(Color(0.55, 0.4, 0.25), 0.85)
+	var wood := make_mat(Color(0.58, 0.24, 0.16), 0.82)
+	var dark := make_mat(Color(0.24, 0.1, 0.08), 0.75)
+	var snow := make_mat(Color(0.9, 0.93, 0.97), 0.96)
+	var glow := make_mat(Color(1.0, 0.78, 0.28), 0.35, 0.0, Color(1.0, 0.6, 0.15), 2.2)
+	var iron := make_mat(Color(0.12, 0.12, 0.14), 0.35, 0.55)
+	var board := make_mat(Color(0.62, 0.44, 0.24), 0.8)
+	var brick := brick_mat()
+	var bowl := make_mat(Color(0.86, 0.78, 0.58), 0.6)
+	var soup := make_mat(Color(0.72, 0.42, 0.16), 0.4, 0.0, Color(0.8, 0.4, 0.1), 0.6)
 
-	var w := maxf(map_size.x * TILE * 0.95, 3.8)
-	var d := maxf(map_size.y * TILE * 1.15, 2.6)
-	root.add_child(box(Vector3(w + 0.6, 0.2, d + 0.7), make_mat(Color(0.58, 0.52, 0.42)), Vector3(0, 0.1, 0)))
-	root.add_child(box(Vector3(w, 1.75, d), wood, Vector3(0, 1.05, 0)))
-	pitched_roof(root, w + 0.4, d + 0.3, 1.05, 1.85, dark, snow)
-	# door + glowing windows
-	root.add_child(box(Vector3(0.7, 1.25, 0.1), dark, Vector3(0, 0.85, d * 0.5 + 0.04)))
-	root.add_child(box(Vector3(0.6, 0.55, 0.08), glow, Vector3(-w * 0.32, 1.25, d * 0.5 + 0.05)))
-	root.add_child(box(Vector3(0.6, 0.55, 0.08), glow, Vector3(w * 0.32, 1.25, d * 0.5 + 0.05)))
-	# chimney
-	root.add_child(box(Vector3(0.48, 1.6, 0.48), make_mat(Color(0.4, 0.32, 0.28)), Vector3(-w * 0.3, 2.75, -d * 0.15)))
-	root.add_child(box(Vector3(0.62, 0.16, 0.62), dark, Vector3(-w * 0.3, 3.58, -d * 0.15)))
-	# outdoor stove + large cook pot (readable from town camera)
-	root.add_child(box(Vector3(1.35, 0.7, 1.1), brick_mat(), Vector3(w * 0.42, 0.45, d * 0.55)))
-	root.add_child(box(Vector3(1.45, 0.12, 1.2), dark, Vector3(w * 0.42, 0.85, d * 0.55)))
-	root.add_child(cyl(0.55, 0.7, iron, Vector3(w * 0.42, 1.15, d * 0.55), 14))
-	root.add_child(cyl(0.6, 0.1, iron, Vector3(w * 0.42, 1.55, d * 0.55), 14))
-	root.add_child(cyl(0.08, 0.35, metal_handle(), Vector3(w * 0.42 - 0.55, 1.35, d * 0.55), 6))
-	root.add_child(cyl(0.08, 0.35, metal_handle(), Vector3(w * 0.42 + 0.55, 1.35, d * 0.55), 6))
-	# serving counter
-	root.add_child(box(Vector3(1.6, 0.12, 0.55), board, Vector3(-0.2, 0.85, d * 0.55 + 0.35)))
-	root.add_child(box(Vector3(0.12, 0.85, 0.12), dark, Vector3(-0.9, 0.42, d * 0.55 + 0.35)))
-	root.add_child(box(Vector3(0.12, 0.85, 0.12), dark, Vector3(0.5, 0.42, d * 0.55 + 0.35)))
-	# bowls on counter
-	root.add_child(cyl(0.12, 0.1, make_mat(Color(0.75, 0.7, 0.6)), Vector3(-0.4, 0.98, d * 0.55 + 0.35), 8))
-	root.add_child(cyl(0.12, 0.1, make_mat(Color(0.7, 0.65, 0.55)), Vector3(0.05, 0.98, d * 0.55 + 0.35), 8))
+	# log kitchen cabin with chimney roof, then outdoor cooking props in front
+	add_log_cabin(root, 2.45, "cabin-roof-snow-chimney.glb", "cabin-doorway.glb", "cabin-window-a.glb", "cabin-window-large.glb")
+	var awning := box(Vector3(2.6, 0.08, 1.05), make_mat(Color(0.72, 0.28, 0.18)), Vector3(-0.15, 2.05, 1.55))
+	awning.rotation_degrees = Vector3(-16, 0, 0)
+	root.add_child(awning)
+	spawn_kenney(root, "res://assets/kenney/holiday/bench.glb", Vector3(-2.15, 0.0, 0.4), 90.0, 1.1)
+	spawn_kenney(root, "res://assets/kenney/nature/log_stack.glb", Vector3(-2.3, 0.0, -1.3), 15.0, 2.6, "nature")
+
+	# big outdoor stove in front-right
+	var sx := 1.7
+	var sz := 1.85
+	root.add_child(box(Vector3(1.8, 0.95, 1.45), brick, Vector3(sx, 0.55, sz)))
+	root.add_child(box(Vector3(1.95, 0.14, 1.55), iron, Vector3(sx, 1.08, sz)))
+	# fire glow in stove mouth
+	root.add_child(box(Vector3(0.7, 0.4, 0.08), make_mat(Color(1.0, 0.45, 0.08), 0.3, 0.0, Color(1.0, 0.35, 0.02), 3.5), Vector3(sx, 0.5, sz + 0.74)))
+	# large pot
+	root.add_child(cyl(0.72, 0.85, iron, Vector3(sx, 1.55, sz), 14))
+	root.add_child(cyl(0.62, 0.08, soup, Vector3(sx, 1.95, sz), 14))
+	root.add_child(cyl(0.78, 0.1, iron, Vector3(sx, 2.02, sz), 14))
+	var h1 := cyl(0.08, 0.42, metal_handle(), Vector3(sx - 0.78, 1.7, sz), 6)
+	h1.rotation_degrees = Vector3(0, 0, 90)
+	root.add_child(h1)
+	var h2 := cyl(0.08, 0.42, metal_handle(), Vector3(sx + 0.78, 1.7, sz), 6)
+	h2.rotation_degrees = Vector3(0, 0, 90)
+	root.add_child(h2)
+
+	# serving counter in front-left with big bowls
+	root.add_child(box(Vector3(2.3, 0.16, 0.85), board, Vector3(-1.15, 0.95, 1.85)))
+	root.add_child(box(Vector3(0.14, 0.9, 0.14), dark, Vector3(-2.1, 0.48, 1.85)))
+	root.add_child(box(Vector3(0.14, 0.9, 0.14), dark, Vector3(-0.2, 0.48, 1.85)))
+	for i in 4:
+		root.add_child(cyl(0.22, 0.16, bowl, Vector3(-1.9 + i * 0.5, 1.12, 1.85), 10))
+		root.add_child(cyl(0.14, 0.05, soup, Vector3(-1.9 + i * 0.5, 1.2, 1.85), 8))
 
 	var steam := _steam_particles()
 	steam.name = "SteamFX"
-	steam.position = Vector3(w * 0.38, 1.25, d * 0.42)
+	steam.position = Vector3(sx, 2.15, sz)
 	root.add_child(steam)
-	# still steam puffs over pot
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
-	steam_puffs.position = Vector3(w * 0.38, 1.3, d * 0.42)
-	var steam_mat := make_mat(Color(0.92, 0.94, 0.96, 0.4), 1.0)
+	steam_puffs.position = Vector3(sx, 2.35, sz + 0.15)
+	var steam_mat := make_mat(Color(0.9, 0.93, 0.96, 0.8), 1.0)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in 3:
-		steam_puffs.add_child(cyl(0.16 + i * 0.05, 0.14, steam_mat, Vector3(0.05 * i, 0.2 + i * 0.28, 0), 8))
+	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in 5:
+		var plume := SphereMesh.new()
+		plume.radius = 0.2 + i * 0.06
+		plume.height = plume.radius * 2.0
+		var puff := mesh_instance(plume, steam_mat, Vector3(0.04 * sin(i * 1.7), 0.25 + i * 0.42, 0.02 * i))
+		steam_puffs.add_child(puff)
 	root.add_child(steam_puffs)
+
 	var smoke := _smoke_particles(false)
 	smoke.name = "SmokeFX"
-	smoke.position = Vector3(-w * 0.3, 3.75, -d * 0.15)
+	smoke.position = Vector3(0.7, 4.2, -0.2)
 	root.add_child(smoke)
 	var smoke_puffs := Node3D.new()
 	smoke_puffs.name = "SmokePuffs"
-	smoke_puffs.position = Vector3(-w * 0.3, 3.8, -d * 0.15)
-	var sm := make_mat(Color(0.8, 0.82, 0.86, 0.4), 1.0)
+	smoke_puffs.position = Vector3(0.7, 4.3, -0.2)
+	var sm := make_mat(Color(0.82, 0.84, 0.88, 0.62), 1.0)
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in 3:
-		smoke_puffs.add_child(cyl(0.2 + i * 0.07, 0.16, sm, Vector3(0.06 * i, 0.22 + i * 0.32, -0.04 * i), 8))
+	for i in 5:
+		var plume := cyl(0.14 + i * 0.06, 0.75, sm, Vector3(0.12 * i, 0.45 + i * 0.68, -0.05 * i), 8, 0.22 + i * 0.07)
+		smoke_puffs.add_child(plume)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
 	kl.name = "KitchenLight"
 	kl.light_color = Color(1.0, 0.7, 0.35)
-	kl.light_energy = 2.0
-	kl.omni_range = 6.0
-	kl.position = Vector3(0, 1.3, d * 0.15)
+	kl.light_energy = 2.2
+	kl.omni_range = 6.5
+	kl.position = Vector3(0.2, 1.4, 0.6)
 	root.add_child(kl)
 
-	add_collision(root, Vector3(w + 1.0, 3.8, d + 1.2))
+	add_collision(root, Vector3(5.4, 4.0, 4.6))
 	add_nameplate(root, name_zh)
-	# push nameplate further forward for wide building
 	var plate: Node3D = root.get_node("Nameplate")
-	plate.position = Vector3(0, 0.02, d * 0.5 + 1.1)
-	selection_ring(root, maxf(w, d) * 0.55)
-
+	plate.position = Vector3(-2.3, 0.02, 2.7)
+	selection_ring(root, 2.5)
 
 static func brick_mat() -> StandardMaterial3D:
 	return make_mat(Color(0.5, 0.28, 0.18), 0.9)
@@ -332,98 +425,141 @@ static func metal_handle() -> StandardMaterial3D:
 
 
 static func _build_lumber(root: Node3D, name_zh: String) -> void:
-	var wood := make_mat(Color(0.58, 0.38, 0.2), 0.82)
+	var wood := make_mat(Color(0.55, 0.36, 0.18), 0.82)
 	var dark := make_mat(Color(0.28, 0.16, 0.08), 0.75)
 	var snow := make_mat(Color(0.9, 0.94, 0.98), 0.96)
-	var steel := make_mat(Color(0.72, 0.75, 0.8), 0.28, 0.7)
-	var cut := make_mat(Color(0.85, 0.7, 0.42), 0.7)
-	var dirt := make_mat(Color(0.5, 0.42, 0.3), 0.95)
+	var steel := make_mat(Color(0.62, 0.66, 0.72), 0.28, 0.65)
+	var tooth_mat := make_mat(Color(0.18, 0.19, 0.22), 0.35, 0.55)
+	var cut := make_mat(Color(0.86, 0.7, 0.4), 0.7)
+	var dirt := make_mat(Color(0.48, 0.4, 0.28), 0.95)
+	var hub_mat := make_mat(Color(0.18, 0.16, 0.14), 0.4, 0.4)
 
-	root.add_child(cyl(2.6, 0.16, dirt, Vector3(0, 0.08, 0), 20))
-	# open sawmill shed — roof only on back half, front open toward +Z
-	root.add_child(box(Vector3(3.2, 2.1, 0.2), wood, Vector3(0, 1.15, -1.35)))
-	root.add_child(box(Vector3(0.2, 2.1, 2.6), wood, Vector3(-1.7, 1.15, -0.2)))
-	root.add_child(box(Vector3(0.2, 2.1, 2.6), wood, Vector3(1.7, 1.15, -0.2)))
-	pitched_roof(root, 3.6, 2.9, 0.9, 2.15, dark, snow)
-	for p in [Vector3(-1.7, 1.1, 1.2), Vector3(1.7, 1.1, 1.2), Vector3(0, 1.1, 1.35)]:
-		root.add_child(box(Vector3(0.18, 2.2, 0.18), dark, p))
-	# stacked logs — large, readable
-	for row in 4:
-		for i in (5 - row):
-			var y := 0.3 + row * 0.38
-			var z := -0.5 + i * 0.38
-			var log := cyl(0.24, 2.0, wood, Vector3(2.15, y, z), 8)
-			log.rotation_degrees = Vector3(0, 0, 90)
+	root.add_child(box(Vector3(5.2, 0.14, 4.4), dirt, Vector3(0, 0.07, 0)))
+	# open shed behind the saw
+	root.add_child(box(Vector3(3.0, 2.0, 0.18), wood, Vector3(-0.4, 1.1, -1.5)))
+	root.add_child(box(Vector3(0.18, 2.0, 2.4), wood, Vector3(-1.9, 1.1, -0.4)))
+	root.add_child(box(Vector3(0.18, 2.0, 2.4), wood, Vector3(1.1, 1.1, -0.4)))
+	pitched_roof(root, 3.4, 2.7, 1.15, 2.05, dark, snow)
+	root.add_child(box(Vector3(0.16, 2.1, 0.16), dark, Vector3(-1.9, 1.05, 0.7)))
+	root.add_child(box(Vector3(0.16, 2.1, 0.16), dark, Vector3(1.1, 1.05, 0.7)))
+
+	# stacked logs with cut ends facing the town camera
+	for row in 3:
+		for i in (4 - row):
+			var y := 0.32 + row * 0.48
+			var x := 2.15 + i * 0.5
+			var log := cyl(0.28, 2.1, wood, Vector3(x, y, 0.15), 10)
+			log.rotation_degrees = Vector3(90, 0, 0)
 			root.add_child(log)
-			var end := cyl(0.24, 0.07, cut, Vector3(2.15 + 1.0, y, z), 8)
-			end.rotation_degrees = Vector3(0, 0, 90)
+			var end := cyl(0.29, 0.08, cut, Vector3(x, y, 1.22), 10)
+			end.rotation_degrees = Vector3(90, 0, 0)
 			root.add_child(end)
-	# large saw blade facing town camera
+			var ring := cyl(0.16, 0.09, make_mat(Color(0.62, 0.42, 0.2)), Vector3(x, y, 1.24), 8)
+			ring.rotation_degrees = Vector3(90, 0, 0)
+			root.add_child(ring)
+	spawn_kenney(root, "res://assets/kenney/nature/log_stack.glb", Vector3(-2.15, 0.0, 1.85), 10.0, 4.2, "nature")
+	spawn_kenney(root, "res://assets/kenney/nature/log_stack.glb", Vector3(2.55, 0.0, 1.7), -20.0, 3.8, "nature")
+	spawn_kenney(root, "res://assets/kenney/holiday/train-wagon-logs.glb", Vector3(-2.3, 0.0, -1.3), 25.0, 1.15)
+	spawn_kenney(root, "res://assets/kenney/factory/box-large.glb", Vector3(-2.2, 0.0, 1.6), 15.0, 0.45, "factory")
+	# timber planks
+	for i in 3:
+		root.add_child(box(Vector3(1.6, 0.1, 0.28), make_mat(Color(0.72, 0.52, 0.28)), Vector3(0.9, 0.18 + i * 0.12, 2.15)))
+
+	# circular saw facing the town camera
 	var saw := Node3D.new()
 	saw.name = "SawPivot"
-	saw.position = Vector3(0.2, 1.55, 1.35)
-	var blade := cyl(1.15, 0.12, steel, Vector3.ZERO, 28)
+	saw.position = Vector3(-0.15, 1.45, 1.15)
+	saw.rotation.y = deg_to_rad(38.0)
+	var blade := cyl(1.05, 0.08, steel, Vector3.ZERO, 32)
 	blade.name = "Blade"
-	blade.rotation_degrees = Vector3(0, 35, 90)
+	blade.rotation_degrees = Vector3(90, 0, 0) # axis along local Z, face toward camera
 	saw.add_child(blade)
-	# teeth markers
-	for i in 8:
-		var ang := i * TAU / 8.0
-		var tooth := box(Vector3(0.12, 0.18, 0.08), dark, Vector3(0, cos(ang) * 0.95, sin(ang) * 0.95))
+	# teeth around the rim, in the disk plane (XY)
+	for i in 18:
+		var ang := i * TAU / 18.0
+		var tooth := box(Vector3(0.22, 0.42, 0.1), tooth_mat, Vector3(cos(ang) * 1.22, sin(ang) * 1.22, 0.02))
+		tooth.rotation.z = ang - PI * 0.5
 		saw.add_child(tooth)
-	var hub := cyl(0.22, 0.18, dark, Vector3.ZERO, 10)
-	hub.rotation_degrees = Vector3(0, 0, 90)
+	# dark rim so the disk reads as a saw, not a millstone
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.92
+	rim.outer_radius = 1.06
+	rim.rings = 8
+	rim.ring_segments = 28
+	var rim_mi := mesh_instance(rim, make_mat(Color(0.28, 0.3, 0.34), 0.3, 0.6), Vector3.ZERO)
+	rim_mi.rotation_degrees = Vector3(90, 0, 0)
+	saw.add_child(rim_mi)
+	var hub := cyl(0.22, 0.16, hub_mat, Vector3.ZERO, 12)
+	hub.rotation_degrees = Vector3(90, 0, 0)
 	saw.add_child(hub)
-	# axle stand
-	root.add_child(box(Vector3(0.2, 1.3, 0.2), dark, Vector3(-0.1, 0.65, 0.95)))
+	# radial marks so rotation is readable
+	for i in 4:
+		var mark := box(Vector3(0.08, 0.7, 0.03), hub_mat, Vector3(0, 0.42, 0.06))
+		mark.rotation.z = i * PI * 0.5
+		saw.add_child(mark)
 	root.add_child(saw)
-	# stump + timber pile front
-	root.add_child(cyl(0.45, 0.55, dark, Vector3(-1.1, 0.35, 1.35), 10))
-	root.add_child(cyl(0.45, 0.08, cut, Vector3(-1.1, 0.65, 1.35), 10))
-	for i in 3:
-		var beam := box(Vector3(1.4, 0.18, 0.22), wood, Vector3(0.9, 0.25 + i * 0.2, 1.55))
-		root.add_child(beam)
+	# stand
+	root.add_child(box(Vector3(0.22, 1.15, 0.22), dark, Vector3(-0.15, 0.55, 0.85)))
+	root.add_child(box(Vector3(1.3, 0.16, 0.7), wood, Vector3(-0.15, 0.28, 1.15)))
+
+	# stump
+	root.add_child(cyl(0.42, 0.5, dark, Vector3(-1.7, 0.32, 1.5), 10))
+	root.add_child(cyl(0.42, 0.08, cut, Vector3(-1.7, 0.6, 1.5), 10))
 
 	var dust := _sawdust_particles()
 	dust.name = "SawdustFX"
-	dust.position = Vector3(-0.1, 1.35, 0.95)
+	dust.position = Vector3(-0.15, 1.45, 1.3)
 	root.add_child(dust)
 
-	add_collision(root, Vector3(5.2, 3.2, 4.6))
+	add_collision(root, Vector3(5.4, 3.2, 4.8))
 	add_nameplate(root, name_zh)
 	var plate: Node3D = root.get_node("Nameplate")
-	plate.position = Vector3(0, 0.02, 2.2)
-	selection_ring(root, 2.5)
-
+	# Beside the yard, not in front of the saw or the log stack.
+	plate.position = Vector3(-2.6, 0.02, 2.5)
+	selection_ring(root, 2.6)
 
 static func _build_cabin(root: Node3D, name_zh: String, wall: Color, roof: Color, kind: String) -> void:
-	var wood := make_mat(wall, 0.82)
-	var roof_m := make_mat(roof, 0.8)
-	var snow := make_mat(Color(0.92, 0.95, 0.98), 0.96)
-	var dark := make_mat(Color(wall.r * 0.5, wall.g * 0.5, wall.b * 0.5), 0.75)
-	root.add_child(box(Vector3(3.4, 0.2, 3.2), make_mat(Color(0.62, 0.56, 0.46)), Vector3(0, 0.1, 0)))
-	root.add_child(box(Vector3(3.0, 1.75, 2.8), wood, Vector3(0, 1.05, 0)))
-	pitched_roof(root, 3.4, 3.1, 1.1, 1.85, roof_m, snow)
-	root.add_child(box(Vector3(0.6, 1.15, 0.1), dark, Vector3(0, 0.8, 1.42)))
-	root.add_child(box(Vector3(0.45, 0.4, 0.08), make_mat(Color(0.65, 0.8, 0.92)), Vector3(-0.85, 1.25, 1.42)))
-	root.add_child(box(Vector3(0.45, 0.4, 0.08), make_mat(Color(0.65, 0.8, 0.92)), Vector3(0.85, 1.25, 1.42)))
+	var scale := 2.35
+	var roof_file := "cabin-roof-snow-point.glb"
+	var front := "cabin-doorway.glb"
+	var side_a := "cabin-window-a.glb"
+	var side_b := "cabin-window-large.glb"
 	match kind:
-		"clinic":
-			root.add_child(box(Vector3(0.14, 0.6, 0.1), make_mat(Color(0.95, 0.95, 0.95)), Vector3(0, 1.85, 1.45)))
-			root.add_child(box(Vector3(0.5, 0.14, 0.1), make_mat(Color(0.95, 0.95, 0.95)), Vector3(0, 1.85, 1.45)))
-		"hunt":
-			root.add_child(box(Vector3(1.2, 0.08, 0.08), dark, Vector3(0, 1.5, 1.5)))
-			root.add_child(cyl(0.2, 0.35, make_mat(Color(0.55, 0.35, 0.25)), Vector3(-0.3, 1.2, 1.55), 8))
-		"study":
-			root.add_child(box(Vector3(1.1, 0.7, 0.1), make_mat(Color(0.75, 0.82, 0.92), 0.4, 0.0, Color(0.7, 0.8, 1.0), 0.6), Vector3(0, 1.3, 1.42)))
 		"dorm":
-			root.add_child(box(Vector3(0.35, 0.9, 0.7), dark, Vector3(-1.2, 0.6, 0.2)))
-			root.add_child(box(Vector3(0.35, 0.9, 0.7), dark, Vector3(1.2, 0.6, 0.2)))
+			roof_file = "cabin-roof-snow.glb"
+			scale = 2.5
+		"hunt":
+			roof_file = "cabin-roof-snow-point.glb"
+			side_a = "cabin-wall.glb"
+		"study":
+			roof_file = "cabin-roof-snow-dormer.glb"
+			scale = 2.45
+		"clinic":
+			roof_file = "cabin-roof-snow-chimney.glb"
+			front = "cabin-wall-wreath.glb"
 		"ward":
-			root.add_child(box(Vector3(0.9, 0.35, 0.5), make_mat(Color(0.85, 0.88, 0.9)), Vector3(0.9, 0.5, 1.0)))
-	add_collision(root, Vector3(3.6, 3.1, 3.4))
+			roof_file = "cabin-roof-snow.glb"
+			side_b = "cabin-window-a.glb"
+		_:
+			roof_file = "cabin-roof-snow-chimney.glb"
+	add_log_cabin(root, scale, roof_file, front, side_a, side_b)
+	if kind == "clinic":
+		var cross_v := box(Vector3(0.16, 0.7, 0.08), make_mat(Color(0.95, 0.95, 0.97)), Vector3(0.85, 1.55, scale * 0.72))
+		var cross_h := box(Vector3(0.62, 0.16, 0.08), make_mat(Color(0.92, 0.28, 0.26)), Vector3(0.85, 1.55, scale * 0.72))
+		cross_v.material_override = make_mat(Color(0.92, 0.28, 0.26))
+		root.add_child(cross_v)
+		root.add_child(cross_h)
+	elif kind == "hunt":
+		spawn_kenney(root, "res://assets/kenney/holiday/sled.glb", Vector3(1.7, 0.0, 1.5), -25.0, 1.15)
+	elif kind == "dorm":
+		spawn_kenney(root, "res://assets/kenney/holiday/bench.glb", Vector3(-1.6, 0.0, 1.7), 10.0, 1.2)
+	elif kind == "study":
+		spawn_kenney(root, "res://assets/kenney/holiday/lantern.glb", Vector3(1.6, 0.0, 1.5), 0.0, 0.8)
+	add_collision(root, Vector3(3.8, 3.6, 3.8))
 	add_nameplate(root, name_zh)
-	selection_ring(root, 2.0)
+	var plate: Node3D = root.get_node("Nameplate")
+	plate.position = Vector3(0.0, 0.02, 2.35)
+	selection_ring(root, 2.15)
 
 
 static func _build_tent(root: Node3D, name_zh: String, cloth: Color, banner: Color) -> void:

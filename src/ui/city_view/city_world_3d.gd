@@ -20,6 +20,9 @@ var _drag_from := Vector2.ZERO
 var _pivot_from := Vector3.ZERO
 var _rotating := false
 var _hovered_uid := ""
+var _weather_snow: GPUParticles3D
+var _weather_night := false
+var _weather_blizzard := false
 
 @onready var camera: Camera3D = $Camera3D
 @onready var sun: DirectionalLight3D = $Sun
@@ -64,7 +67,7 @@ func _rebuild() -> void:
 func _rebuild_paths() -> void:
 	for c in paths_root.get_children():
 		c.queue_free()
-	var mat := BuildingFactory3D.make_mat(Color(0.48, 0.42, 0.34), 0.95)
+	var mat := BuildingFactory3D.make_mat(Color(0.42, 0.34, 0.24), 0.92)
 	var centers: Array[Vector3] = []
 	for def in DataLoader.buildings:
 		var map_pos: Array = def.get("map_pos", [0, 0])
@@ -144,6 +147,22 @@ func _rebuild_decor() -> void:
 			continue
 		_spawn_glb(rock_paths[i % rock_paths.size()], pos, rng.randf_range(2.4, 3.6), rng.randf() * TAU)
 
+	# perimeter props, kept outside building plots
+	var props := [
+		["res://assets/kenney/holiday/lantern.glb", Vector3(-12.5, 0, 8.5), 0.9, 20.0, "holiday"],
+		["res://assets/kenney/holiday/lantern.glb", Vector3(11.5, 0, 9.0), 0.9, -30.0, "holiday"],
+		["res://assets/kenney/holiday/sled.glb", Vector3(-13.0, 0, -6.0), 1.3, 40.0, "holiday"],
+		["res://assets/kenney/holiday/snow-pile.glb", Vector3(13.5, 0, -4.0), 1.1, 10.0, "holiday"],
+		["res://assets/kenney/holiday/cabin-fence.glb", Vector3(-14.0, 0, 2.0), 1.2, 80.0, "holiday"],
+		["res://assets/kenney/holiday/cabin-fence.glb", Vector3(14.0, 0, 1.5), 1.2, -70.0, "holiday"],
+		["res://assets/kenney/fantasy-town/cart.glb", Vector3(8.5, 0, -12.5), 0.9, 15.0, "fantasy-town"],
+	]
+	for prop in props:
+		var ppos: Vector3 = prop[1]
+		if _too_close_to_buildings(ppos, building_pts, 4.2):
+			continue
+		_spawn_glb(str(prop[0]), ppos, float(prop[2]), deg_to_rad(float(prop[3])), str(prop[4]))
+
 
 func _too_close_to_buildings(pos: Vector3, building_pts: Array[Vector3], min_dist: float) -> bool:
 	for bp in building_pts:
@@ -152,7 +171,7 @@ func _too_close_to_buildings(pos: Vector3, building_pts: Array[Vector3], min_dis
 	return false
 
 
-func _spawn_glb(path: String, pos: Vector3, scale: float, yaw: float) -> void:
+func _spawn_glb(path: String, pos: Vector3, scale: float, yaw: float, kit: String = "nature") -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var scene: PackedScene = load(path)
@@ -163,6 +182,7 @@ func _spawn_glb(path: String, pos: Vector3, scale: float, yaw: float) -> void:
 	node.scale = Vector3.ONE * scale
 	node.rotation.y = yaw
 	decor_root.add_child(node)
+	BuildingFactory3D.paint_kenney(node, kit)
 
 
 func refresh(sim: CitySim) -> void:
@@ -209,13 +229,16 @@ func _refresh_building(node: Node3D, uid: String, sim: CitySim) -> void:
 				subtitle.text = "Lv%d" % level
 	if uid == "hearth":
 		_set_fx(node, sim.hearth_on, sim.hearth_on, false)
-		var flames: Node3D = node.get_node_or_null("Flames")
+		var flames := node.find_child("Flames", true, false) as Node3D
 		if flames:
 			flames.visible = sim.hearth_on
+		var ember := node.find_child("Ember", true, false) as MeshInstance3D
+		if ember:
+			ember.visible = sim.hearth_on
 		var puffs: Node3D = node.get_node_or_null("SmokePuffs")
 		if puffs:
 			puffs.visible = sim.hearth_on
-		var light: OmniLight3D = node.get_node_or_null("FireLight")
+		var light := node.find_child("FireLight", true, false) as OmniLight3D
 		if light:
 			light.visible = sim.hearth_on
 			light.light_energy = 6.5 if sim.hearth_max_power else 5.0
@@ -248,9 +271,9 @@ func _set_built_visual(node: Node3D, built: bool) -> void:
 
 
 func _set_fx(node: Node3D, fire: bool, smoke: bool, steam: bool) -> void:
-	var f: GPUParticles3D = node.get_node_or_null("FireFX")
-	var s: GPUParticles3D = node.get_node_or_null("SmokeFX")
-	var st: GPUParticles3D = node.get_node_or_null("SteamFX")
+	var f := node.find_child("FireFX", true, false) as GPUParticles3D
+	var s := node.find_child("SmokeFX", true, false) as GPUParticles3D
+	var st := node.find_child("SteamFX", true, false) as GPUParticles3D
 	if f:
 		f.emitting = fire
 	if s:
@@ -318,32 +341,95 @@ func _apply_camera() -> void:
 	camera.look_at(_pivot + Vector3(0, 0.8, 0), Vector3.UP)
 
 
+
+func _ensure_weather_snow() -> void:
+	if _weather_snow != null:
+		return
+	_weather_snow = GPUParticles3D.new()
+	_weather_snow.name = "BlizzardSnow"
+	_weather_snow.amount = 420
+	_weather_snow.lifetime = 2.6
+	_weather_snow.preprocess = 1.2
+	_weather_snow.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 40, 80))
+	_weather_snow.position = Vector3(0, 12, 0)
+	var mat := ParticleProcessMaterial.new()
+	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	mat.emission_box_extents = Vector3(28, 1.5, 28)
+	mat.direction = Vector3(1.0, -0.35, 0.35)
+	mat.spread = 18.0
+	mat.initial_velocity_min = 6.0
+	mat.initial_velocity_max = 11.0
+	mat.gravity = Vector3(2.5, -3.5, 1.0)
+	mat.scale_min = 0.08
+	mat.scale_max = 0.18
+	mat.color = Color(0.95, 0.97, 1.0, 0.9)
+	_weather_snow.process_material = mat
+	var draw := SphereMesh.new()
+	draw.radius = 0.07
+	draw.height = 0.14
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.96, 0.98, 1.0, 0.92)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	draw.material = dmat
+	_weather_snow.draw_pass_1 = draw
+	_weather_snow.emitting = false
+	add_child(_weather_snow)
+
+
 func _setup_environment(night: bool, blizzard: bool) -> void:
 	if sun == null:
 		return
-	if night:
-		sun.light_energy = 0.45
-		sun.light_color = Color(0.45, 0.55, 0.85)
-		fill_light.light_energy = 0.4
-		camera.environment = null
+	_weather_night = night
+	_weather_blizzard = blizzard
+	if night and not blizzard:
+		sun.light_energy = 0.22
+		sun.light_color = Color(0.42, 0.52, 0.86)
+		fill_light.light_energy = 0.18
+		fill_light.light_color = Color(0.35, 0.45, 0.75)
 		if world_env and world_env.environment:
 			world_env.environment.background_mode = Environment.BG_COLOR
-			world_env.environment.background_color = Color(0.08, 0.1, 0.18) if not blizzard else Color(0.12, 0.16, 0.24)
-			world_env.environment.ambient_light_color = Color(0.25, 0.3, 0.45)
-			world_env.environment.ambient_light_energy = 0.4
+			world_env.environment.background_color = Color(0.04, 0.06, 0.14)
+			world_env.environment.ambient_light_color = Color(0.18, 0.24, 0.42)
+			world_env.environment.ambient_light_energy = 0.28
+			world_env.environment.fog_enabled = false
+	elif blizzard:
+		sun.light_energy = 0.55 if night else 0.72
+		sun.light_color = Color(0.72, 0.8, 0.92)
+		fill_light.light_energy = 0.35
+		fill_light.light_color = Color(0.7, 0.8, 0.95)
+		if world_env and world_env.environment:
+			world_env.environment.background_mode = Environment.BG_COLOR
+			world_env.environment.background_color = Color(0.42, 0.52, 0.64) if not night else Color(0.16, 0.24, 0.36)
+			world_env.environment.ambient_light_color = Color(0.7, 0.78, 0.88)
+			world_env.environment.ambient_light_energy = 0.55
+			world_env.environment.fog_enabled = true
+			world_env.environment.fog_light_color = Color(0.78, 0.84, 0.9) if not night else Color(0.45, 0.55, 0.68)
+			world_env.environment.fog_density = 0.045
 	else:
-		sun.light_energy = 1.45 if not blizzard else 0.85
-		sun.light_color = Color(1.0, 0.96, 0.9) if not blizzard else Color(0.85, 0.9, 0.95)
-		fill_light.light_energy = 0.28
+		sun.light_energy = 1.25
+		sun.light_color = Color(1.0, 0.93, 0.82)
+		fill_light.light_energy = 0.32
+		fill_light.light_color = Color(0.62, 0.74, 0.92)
 		if world_env and world_env.environment:
 			world_env.environment.background_mode = Environment.BG_COLOR
-			world_env.environment.background_color = Color(0.62, 0.75, 0.88) if not blizzard else Color(0.7, 0.78, 0.86)
-			world_env.environment.ambient_light_color = Color(0.75, 0.82, 0.9)
-			world_env.environment.ambient_light_energy = 0.45
+			world_env.environment.background_color = Color(0.48, 0.66, 0.82)
+			world_env.environment.ambient_light_color = Color(0.7, 0.78, 0.88)
+			world_env.environment.ambient_light_energy = 0.38
+			world_env.environment.fog_enabled = false
 	if ground:
 		var mat := ground.material_override as StandardMaterial3D
 		if mat:
-			mat.albedo_color = Color(0.68, 0.76, 0.84) if not night else Color(0.28, 0.34, 0.46)
+			if night and not blizzard:
+				mat.albedo_color = Color(0.16, 0.22, 0.36)
+			elif blizzard:
+				mat.albedo_color = Color(0.62, 0.7, 0.78) if not night else Color(0.28, 0.36, 0.48)
+			else:
+				mat.albedo_color = Color(0.62, 0.72, 0.82)
+	_ensure_weather_snow()
+	if _weather_snow:
+		_weather_snow.emitting = blizzard
+		_weather_snow.visible = blizzard
 
 
 func _process(delta: float) -> void:
@@ -352,28 +438,35 @@ func _process(delta: float) -> void:
 		var node: Node3D = _buildings[uid]
 		var saw: Node3D = node.get_node_or_null("SawPivot")
 		if saw and bool(saw.get_meta("spinning", false)):
-			saw.rotate_x(delta * 9.0)
-		var ember: MeshInstance3D = node.get_node_or_null("Ember")
+			saw.rotate_object_local(Vector3(0, 0, 1), delta * 7.5)
+		var ember := node.find_child("Ember", true, false) as MeshInstance3D
 		if ember and ember.visible:
-			var pulse := 0.9 + 0.12 * sin(tsec * 8.0)
+			var pulse := 0.9 + 0.16 * sin(tsec * 8.0)
 			ember.scale = Vector3.ONE * pulse
-		var flames: Node3D = node.get_node_or_null("Flames")
+		var flames := node.find_child("Flames", true, false) as Node3D
 		if flames and flames.visible:
 			for i in flames.get_child_count():
 				var ch := flames.get_child(i)
 				if ch is Node3D:
-					var s := 0.92 + 0.12 * sin(tsec * 10.0 + i * 1.3)
-					(ch as Node3D).scale = Vector3(s, 0.9 + 0.2 * sin(tsec * 12.0 + i), s)
+					var flick := 0.88 + 0.18 * sin(tsec * 10.0 + i * 1.3)
+					(ch as Node3D).scale = Vector3(flick, 0.82 + 0.32 * sin(tsec * 12.0 + i), flick)
 		for puff_name in ["SmokePuffs", "SteamPuffs"]:
 			var puffs: Node3D = node.get_node_or_null(puff_name)
 			if puffs and puffs.visible:
 				for i in puffs.get_child_count():
 					var ch := puffs.get_child(i)
 					if ch is Node3D:
-						var bob := 0.05 * sin(tsec * 2.5 + i)
-						(ch as Node3D).position.y = (ch as Node3D).get_meta("base_y", (ch as Node3D).position.y) + bob
-						if not ch.has_meta("base_y"):
-							ch.set_meta("base_y", (ch as Node3D).position.y - bob)
+						var piece := ch as Node3D
+						if not piece.has_meta("base_y"):
+							piece.set_meta("base_y", piece.position.y)
+							piece.set_meta("base_x", piece.position.x)
+						var base_y := float(piece.get_meta("base_y"))
+						var base_x := float(piece.get_meta("base_x"))
+						var phase := fmod(tsec * 0.38 + float(i) * 0.23, 1.0)
+						piece.position.y = base_y + phase * 1.35
+						piece.position.x = base_x + sin(tsec * 1.4 + i) * 0.06
+						var grow := 0.7 + phase * 0.7
+						piece.scale = Vector3(grow, 0.8 + phase * 0.5, grow)
 
 
 func handle_input(event: InputEvent, viewport_size: Vector2) -> void:

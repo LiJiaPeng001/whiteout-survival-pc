@@ -43,7 +43,7 @@ var _next: Button
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
-	custom_minimum_size = Vector2(520, 0)
+	custom_minimum_size = Vector2(420, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -67,7 +67,7 @@ func _ready() -> void:
 	column.add_child(_title)
 	_body = Label.new()
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(480, 0)
+	_body.custom_minimum_size = Vector2(380, 0)
 	_body.add_theme_font_size_override("font_size", 18)
 	column.add_child(_body)
 	var buttons := HBoxContainer.new()

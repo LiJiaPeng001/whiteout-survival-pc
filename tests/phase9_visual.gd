@@ -4,6 +4,7 @@ extends Node
 const OUT_DIR := "user://phase9_shots"
 const DESKTOP_DIR := "/Users/chai-peng/Desktop/project/frosthold-screenshots/phase9"
 const POLISH_DIR := "/Users/chai-peng/Desktop/project/frosthold-screenshots/phase9/polish"
+const QUALITY_DIR := "/Users/chai-peng/Desktop/project/frosthold-screenshots/phase9/quality"
 
 
 func _ready() -> void:
@@ -11,6 +12,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	DirAccess.make_dir_recursive_absolute(DESKTOP_DIR)
 	DirAccess.make_dir_recursive_absolute(POLISH_DIR)
+	DirAccess.make_dir_recursive_absolute(QUALITY_DIR)
 	SaveManager.delete_save()
 	GameSession.start_new_game()
 	await get_tree().process_frame
@@ -20,13 +22,8 @@ func _ready() -> void:
 	var city := get_tree().current_scene
 	if city and city.has_method("_hide_detail"):
 		city._hide_detail()
-	if city:
-		for c in city.get_children():
-			var path := ""
-			if c.get_script():
-				path = str(c.get_script().resource_path)
-			if str(c.name).begins_with("Tutorial") or path.contains("tutorial"):
-				c.visible = false
+	_hide_tutorial(city)
+	print("VIS_CITY ", city, " scene=", get_tree().current_scene)
 
 	await _settle(12)
 	await _shot_full("01_town_ui.png")
@@ -35,6 +32,13 @@ func _ready() -> void:
 	var sim: CitySim = GameSession.sim
 	for rid in ["food", "wood", "fuel", "metal"]:
 		sim.resources[rid] = 5000.0
+	var assigned := 0
+	for survivor in sim.survivors:
+		if assigned >= 2:
+			break
+		if sim.assign_worker(str(survivor.get("uid", "")), "lumber_camp"):
+			assigned += 1
+	print("VIS_LUMBER_WORKERS ", sim.count_assigned("lumber_camp"))
 
 	if city and city.get("city_map"):
 		city.city_map.focus_building("hearth")
@@ -80,6 +84,19 @@ func _ready() -> void:
 		city.city_map.refresh(sim)
 	await _settle(18)
 	await _shot_map("06_blizzard.png")
+	await _shot_full("06_blizzard_ui.png")
+
+	sim.blizzard_remaining = 0.0
+	sim.weather_id = "clear"
+	GameClock.sim_seconds = float(GameClock.get_day() - 1) * GameClock.SECONDS_PER_DAY + (12.0 / 24.0) * GameClock.SECONDS_PER_DAY
+	if city and city.has_method("_hide_detail"):
+		city._hide_detail()
+	if city and city.get("city_map"):
+		city.city_map.reset_view()
+		city.city_map.refresh(sim)
+	_hide_tutorial(city)
+	await _settle(16)
+	await _shot_full("07_town_no_tutorial.png")
 
 	print("PHASE9_VISUAL: wrote screenshots to %s and %s" % [DESKTOP_DIR, POLISH_DIR])
 	get_tree().quit(0)
@@ -101,9 +118,36 @@ func _map_image() -> Image:
 	return null
 
 
+func _debug_view(tag: String) -> void:
+	var city := get_tree().current_scene
+	var hour := GameClock.get_hour()
+	var cam := ""
+	if city and city.get("city_map"):
+		var world = city.city_map.get("_world")
+		if world:
+			var camera = world.get("camera")
+			if camera:
+				cam = str(camera.global_position)
+	print("VIS_DEBUG ", tag, " hour=", hour, " night=", GameSession.sim.is_night() if GameSession.sim else false, " blizzard=", GameSession.sim.blizzard_remaining if GameSession.sim else -1, " cam=", cam, " city=", city)
+
+
+func _hide_tutorial(node: Node) -> void:
+	if node == null:
+		return
+	var path := ""
+	if node.get_script():
+		path = str(node.get_script().resource_path)
+	if str(node.name).to_lower().contains("tutorial") or path.contains("tutorial"):
+		if node is CanvasItem:
+			(node as CanvasItem).visible = false
+	for c in node.get_children():
+		_hide_tutorial(c)
+
+
 func _shot_map(name: String) -> void:
 	await get_tree().process_frame
-	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_debug_view(name)
 	var img := _map_image()
 	if img == null:
 		print("SHOT_FAILED_NULL %s" % name)
@@ -111,12 +155,14 @@ func _shot_map(name: String) -> void:
 	img.save_png("%s/%s" % [OUT_DIR, name])
 	img.save_png("%s/%s" % [DESKTOP_DIR, name])
 	img.save_png("%s/%s" % [POLISH_DIR, name])
+	img.save_png("%s/%s" % [QUALITY_DIR, name])
 	print("SHOT %s/%s size=%sx%s" % [POLISH_DIR, name, img.get_width(), img.get_height()])
 
 
 func _shot_full(name: String) -> void:
 	await get_tree().process_frame
-	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_debug_view(name)
 	var img: Image = get_viewport().get_texture().get_image()
 	if img == null:
 		print("SHOT_FULL_FAILED %s" % name)
@@ -124,6 +170,7 @@ func _shot_full(name: String) -> void:
 	img.save_png("%s/%s" % [OUT_DIR, name])
 	img.save_png("%s/%s" % [DESKTOP_DIR, name])
 	img.save_png("%s/%s" % [POLISH_DIR, name])
+	img.save_png("%s/%s" % [QUALITY_DIR, name])
 	print("SHOT %s/%s size=%sx%s" % [POLISH_DIR, name, img.get_width(), img.get_height()])
 
 

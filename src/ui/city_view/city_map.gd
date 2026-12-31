@@ -50,7 +50,7 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_energy = 1.65
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	_world.add_child(sun)
 
@@ -67,7 +67,7 @@ func _build_world() -> void:
 	plane.size = Vector2(64, 64)
 	ground.mesh = plane
 	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.68, 0.76, 0.84)
+	gmat.albedo_color = Color(0.62, 0.72, 0.82)
 	gmat.roughness = 0.95
 	ground.material_override = gmat
 	_world.add_child(ground)
