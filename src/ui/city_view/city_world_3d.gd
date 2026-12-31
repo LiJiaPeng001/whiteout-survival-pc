@@ -5,7 +5,7 @@ signal building_selected(building_uid: String)
 
 const TILE := 2.0
 const MIN_DIST := 14.0
-const MAX_DIST := 48.0
+const MAX_DIST := 78.0
 const DEFAULT_DIST := 26.0
 const PITCH_DEG := -40.0
 const YAW_DEG := 38.0
@@ -61,13 +61,16 @@ func _rebuild() -> void:
 		_buildings[id] = node
 	_rebuild_paths()
 	_rebuild_decor()
+	_rebuild_canyon()
+	_rebuild_fishing()
+	_add_contact_shadows()
 	_apply_camera()
 
 
 func _rebuild_paths() -> void:
 	for c in paths_root.get_children():
 		c.queue_free()
-	var mat := BuildingFactory3D.make_mat(Color(0.42, 0.34, 0.24), 0.92)
+	var mat := BuildingFactory3D.make_mat(Color(0.46, 0.40, 0.32), 0.95)
 	var centers: Array[Vector3] = []
 	for def in DataLoader.buildings:
 		var map_pos: Array = def.get("map_pos", [0, 0])
@@ -92,14 +95,23 @@ func _add_path_segment(a: Vector3, b: Vector3, mat: Material) -> void:
 	if len < 0.2:
 		return
 	var box := BoxMesh.new()
-	box.size = Vector3(1.35, 0.06, len)
+	box.size = Vector3(1.15, 0.045, len)
 	var mi := MeshInstance3D.new()
 	mi.mesh = box
 	mi.material_override = mat
 	mi.position = mid
 	mi.look_at_from_position(mid, b, Vector3.UP)
-	# look_at points -Z toward target; box length is Z so OK
 	paths_root.add_child(mi)
+	# softer packed-snow shoulders so the path is not a hard orange strip
+	var shoulder := BoxMesh.new()
+	shoulder.size = Vector3(1.85, 0.025, len + 0.2)
+	var sm := MeshInstance3D.new()
+	sm.mesh = shoulder
+	var shoulder_mat := BuildingFactory3D.make_mat(Color(0.62, 0.58, 0.50), 0.98)
+	sm.material_override = shoulder_mat
+	sm.position = mid + Vector3(0, -0.012, 0)
+	sm.look_at_from_position(sm.position, b + Vector3(0, -0.012, 0), Vector3.UP)
+	paths_root.add_child(sm)
 
 
 func _rebuild_decor() -> void:
@@ -308,6 +320,13 @@ func focus_building(uid: String) -> void:
 		return
 	var node: Node3D = _buildings[uid]
 	_pivot = node.position
+	# Lumber sits in front of the storehouse and rest ward. Look from the opposite side
+	# so those roofs no longer cover the saw and log stacks.
+	if uid == "lumber_camp":
+		_yaw = -20.0
+		_pivot = node.position + Vector3(0.6, 0.0, 0.4)
+	else:
+		_yaw = YAW_DEG
 	_apply_camera()
 
 
@@ -360,8 +379,8 @@ func _ensure_weather_snow() -> void:
 	mat.initial_velocity_min = 6.0
 	mat.initial_velocity_max = 11.0
 	mat.gravity = Vector3(2.5, -3.5, 1.0)
-	mat.scale_min = 0.08
-	mat.scale_max = 0.18
+	mat.scale_min = 0.05
+	mat.scale_max = 0.12
 	mat.color = Color(0.95, 0.97, 1.0, 0.9)
 	_weather_snow.process_material = mat
 	var draw := SphereMesh.new()
@@ -394,18 +413,18 @@ func _setup_environment(night: bool, blizzard: bool) -> void:
 			world_env.environment.ambient_light_energy = 0.28
 			world_env.environment.fog_enabled = false
 	elif blizzard:
-		sun.light_energy = 0.55 if night else 0.72
-		sun.light_color = Color(0.72, 0.8, 0.92)
-		fill_light.light_energy = 0.35
-		fill_light.light_color = Color(0.7, 0.8, 0.95)
+		sun.light_energy = 0.42 if night else 0.95
+		sun.light_color = Color(0.62, 0.72, 0.88)
+		fill_light.light_energy = 0.28
+		fill_light.light_color = Color(0.55, 0.66, 0.84)
 		if world_env and world_env.environment:
 			world_env.environment.background_mode = Environment.BG_COLOR
-			world_env.environment.background_color = Color(0.42, 0.52, 0.64) if not night else Color(0.16, 0.24, 0.36)
-			world_env.environment.ambient_light_color = Color(0.7, 0.78, 0.88)
-			world_env.environment.ambient_light_energy = 0.55
+			world_env.environment.background_color = Color(0.28, 0.38, 0.52) if not night else Color(0.10, 0.16, 0.28)
+			world_env.environment.ambient_light_color = Color(0.55, 0.64, 0.76)
+			world_env.environment.ambient_light_energy = 0.42
 			world_env.environment.fog_enabled = true
-			world_env.environment.fog_light_color = Color(0.78, 0.84, 0.9) if not night else Color(0.45, 0.55, 0.68)
-			world_env.environment.fog_density = 0.045
+			world_env.environment.fog_light_color = Color(0.55, 0.64, 0.74) if not night else Color(0.28, 0.36, 0.50)
+			world_env.environment.fog_density = 0.012
 	else:
 		sun.light_energy = 1.25
 		sun.light_color = Color(1.0, 0.93, 0.82)
@@ -417,15 +436,20 @@ func _setup_environment(night: bool, blizzard: bool) -> void:
 			world_env.environment.ambient_light_color = Color(0.7, 0.78, 0.88)
 			world_env.environment.ambient_light_energy = 0.38
 			world_env.environment.fog_enabled = false
-	if ground:
-		var mat := ground.material_override as StandardMaterial3D
-		if mat:
-			if night and not blizzard:
-				mat.albedo_color = Color(0.16, 0.22, 0.36)
-			elif blizzard:
-				mat.albedo_color = Color(0.62, 0.7, 0.78) if not night else Color(0.28, 0.36, 0.48)
-			else:
-				mat.albedo_color = Color(0.62, 0.72, 0.82)
+	if ground and ground.material_override is ShaderMaterial:
+		var smat := ground.material_override as ShaderMaterial
+		if night and not blizzard:
+			smat.set_shader_parameter("snow_base", Color(0.18, 0.24, 0.38))
+			smat.set_shader_parameter("snow_cool", Color(0.12, 0.17, 0.30))
+			smat.set_shader_parameter("snow_warm", Color(0.24, 0.30, 0.44))
+		elif blizzard:
+			smat.set_shader_parameter("snow_base", Color(0.50, 0.60, 0.72) if not night else Color(0.24, 0.32, 0.46))
+			smat.set_shader_parameter("snow_cool", Color(0.38, 0.48, 0.62) if not night else Color(0.16, 0.22, 0.36))
+			smat.set_shader_parameter("snow_warm", Color(0.60, 0.68, 0.78) if not night else Color(0.30, 0.38, 0.52))
+		else:
+			smat.set_shader_parameter("snow_base", Color(0.70, 0.78, 0.87))
+			smat.set_shader_parameter("snow_cool", Color(0.55, 0.66, 0.78))
+			smat.set_shader_parameter("snow_warm", Color(0.82, 0.86, 0.90))
 	_ensure_weather_snow()
 	if _weather_snow:
 		_weather_snow.emitting = blizzard
@@ -550,3 +574,181 @@ func _hover_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:
 	_hovered_uid = uid
 	for id in _buildings:
 		_update_nameplate_visibility(_buildings[id], id)
+
+
+func _rebuild_canyon() -> void:
+	var old := get_node_or_null("Canyon")
+	if old:
+		old.queue_free()
+	var canyon := Node3D.new()
+	canyon.name = "Canyon"
+	add_child(canyon)
+	var rock := BuildingFactory3D.make_mat(Color(0.42, 0.46, 0.52), 0.95)
+	var rock_dark := BuildingFactory3D.make_mat(Color(0.30, 0.34, 0.40), 0.96)
+	var wall_snow := BuildingFactory3D.make_mat(Color(0.78, 0.84, 0.90), 0.94)
+	var outer_snow := BuildingFactory3D.make_mat(Color(0.74, 0.81, 0.89), 0.96)
+	var rim := 19.5
+	var wall_h := 8.6
+	var wall_t := 1.7
+	# square palisade / stone wall holding back the canyon
+	var spans := [
+		[Vector3(0, wall_h * 0.5, -rim), Vector3(rim * 2.0 + wall_t, wall_h, wall_t)],
+		[Vector3(0, wall_h * 0.5, rim), Vector3(rim * 2.0 + wall_t, wall_h, wall_t)],
+		[Vector3(-rim, wall_h * 0.5, 0), Vector3(wall_t, wall_h, rim * 2.0)],
+		[Vector3(rim, wall_h * 0.5, 0), Vector3(wall_t, wall_h, rim * 2.0)],
+	]
+	for span in spans:
+		canyon.add_child(BuildingFactory3D.box(span[1], rock, span[0]))
+		var cap_size: Vector3 = span[1]
+		canyon.add_child(BuildingFactory3D.box(Vector3(cap_size.x + 0.25, 0.28, cap_size.z + 0.25), wall_snow, span[0] + Vector3(0, wall_h * 0.5 + 0.08, 0)))
+	# timber posts and a gate on the near side
+	for i in 9:
+		var t := -16.0 + i * 4.0
+		for side in [-1.0, 1.0]:
+			canyon.add_child(BuildingFactory3D.box(Vector3(0.38, wall_h + 0.7, 0.38), rock_dark, Vector3(t, (wall_h + 0.7) * 0.5, side * rim)))
+			canyon.add_child(BuildingFactory3D.box(Vector3(0.38, wall_h + 0.7, 0.38), rock_dark, Vector3(side * rim, (wall_h + 0.7) * 0.5, t)))
+	# gate towers on the south wall
+	for gx in [-2.4, 2.4]:
+		canyon.add_child(BuildingFactory3D.box(Vector3(1.5, wall_h + 1.6, 1.8), rock_dark, Vector3(gx, (wall_h + 1.6) * 0.5, rim)))
+		canyon.add_child(BuildingFactory3D.box(Vector3(1.8, 0.28, 2.1), wall_snow, Vector3(gx, wall_h + 1.7, rim)))
+	canyon.add_child(BuildingFactory3D.box(Vector3(3.2, 2.6, 0.35), BuildingFactory3D.make_mat(Color(0.28, 0.18, 0.10)), Vector3(0, 1.3, rim - 0.2)))
+
+	# raised snowy canyon rim outside the wall
+	var outer := 46.0
+	var rise := 6.4
+	var outers := [
+		[Vector3(0, rise * 0.5, -(rim + outer) * 0.5), Vector3(outer * 2.0, rise, outer - rim)],
+		[Vector3(0, rise * 0.5, (rim + outer) * 0.5), Vector3(outer * 2.0, rise, outer - rim)],
+		[Vector3(-(rim + outer) * 0.5, rise * 0.5, 0), Vector3(outer - rim, rise, rim * 2.0)],
+		[Vector3((rim + outer) * 0.5, rise * 0.5, 0), Vector3(outer - rim, rise, rim * 2.0)],
+	]
+	for span in outers:
+		canyon.add_child(BuildingFactory3D.box(span[1], outer_snow, span[0]))
+	# higher rocky rim farther out
+	var far := 58.0
+	var high := 9.4
+	var fars := [
+		[Vector3(0, high * 0.5, -(outer + far) * 0.5), Vector3(far * 2.0, high, far - outer)],
+		[Vector3(0, high * 0.5, (outer + far) * 0.5), Vector3(far * 2.0, high, far - outer)],
+		[Vector3(-(outer + far) * 0.5, high * 0.5, 0), Vector3(far - outer, high, outer * 2.0)],
+		[Vector3((outer + far) * 0.5, high * 0.5, 0), Vector3(far - outer, high, outer * 2.0)],
+	]
+	for span in fars:
+		canyon.add_child(BuildingFactory3D.box(span[1], rock, span[0]))
+		var cap: Vector3 = span[1]
+		canyon.add_child(BuildingFactory3D.box(Vector3(cap.x, 0.35, cap.z), wall_snow, span[0] + Vector3(0, high * 0.5, 0)))
+
+	# cliff faces just outside the wall, so the drop into the pit reads
+	var cliffs := [
+		[Vector3(0, 3.2, -rim - 1.1), Vector3(rim * 2.0, 6.4, 0.5)],
+		[Vector3(0, 3.2, rim + 1.1), Vector3(rim * 2.0, 6.4, 0.5)],
+		[Vector3(-rim - 1.1, 3.2, 0), Vector3(0.5, 6.4, rim * 2.0)],
+		[Vector3(rim + 1.1, 3.2, 0), Vector3(0.5, 6.4, rim * 2.0)],
+	]
+	for span in cliffs:
+		canyon.add_child(BuildingFactory3D.box(span[1], rock_dark, span[0]))
+
+	# wilderness trees and rocks on the outer rim
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 18:
+		var ang := float(i) * TAU / 18.0 + 0.1
+		var rad := 26.0 + float(i % 3) * 3.5
+		var pos := Vector3(cos(ang) * rad, rise, sin(ang) * rad)
+		_spawn_glb_on(canyon, "res://assets/kenney/nature/tree_pineTallA.glb", pos, 3.4 + float(i % 3) * 0.4, ang)
+	for i in 8:
+		var ang := float(i) * TAU / 8.0 + 0.4
+		var pos := Vector3(cos(ang) * 34.0, rise, sin(ang) * 34.0)
+		_spawn_glb_on(canyon, "res://assets/kenney/nature/rock_largeA.glb", pos, 4.5, ang)
+
+
+func _spawn_glb_on(parent: Node3D, path: String, pos: Vector3, scale: float, yaw: float) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return
+	var node: Node3D = scene.instantiate()
+	node.position = pos
+	node.scale = Vector3.ONE * scale
+	node.rotation.y = yaw
+	parent.add_child(node)
+	BuildingFactory3D.paint_kenney(node, "nature")
+
+
+func _add_contact_shadows() -> void:
+	var old := get_node_or_null("ContactShadows")
+	if old:
+		old.queue_free()
+	var root := Node3D.new()
+	root.name = "ContactShadows"
+	add_child(root)
+	var mat := BuildingFactory3D.make_mat(Color(0.28, 0.36, 0.46, 0.38), 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for uid in _buildings:
+		var node: Node3D = _buildings[uid]
+		var shadow := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 2.3
+		cyl.bottom_radius = 2.6
+		cyl.height = 0.02
+		shadow.mesh = cyl
+		shadow.material_override = mat
+		shadow.position = node.position + Vector3(0.35, 0.015, 0.25)
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(shadow)
+
+
+func _rebuild_fishing() -> void:
+	var old := get_node_or_null("FishingSpot")
+	if old:
+		old.queue_free()
+	var spot := Node3D.new()
+	spot.name = "FishingSpot"
+	spot.position = Vector3(1.2, 0.0, -13.6)
+	spot.scale = Vector3.ONE * 1.25
+	add_child(spot)
+	var ice := BuildingFactory3D.make_mat(Color(0.36, 0.62, 0.78), 0.18, 0.08)
+	var ice_deep := BuildingFactory3D.make_mat(Color(0.16, 0.38, 0.56), 0.16)
+	var hole := BuildingFactory3D.make_mat(Color(0.05, 0.12, 0.22), 0.12)
+	var wood := BuildingFactory3D.make_mat(Color(0.50, 0.32, 0.16), 0.84)
+	var wood_dark := BuildingFactory3D.make_mat(Color(0.28, 0.16, 0.08), 0.82)
+	var snow := BuildingFactory3D.make_mat(Color(0.86, 0.91, 0.96), 0.94)
+	var stone := BuildingFactory3D.make_mat(Color(0.40, 0.36, 0.33), 0.92)
+	# snow rim, kept below the ice so the pond stays visible
+	spot.add_child(BuildingFactory3D.cyl(5.1, 0.10, snow, Vector3(1.1, 0.03, 0.1), 20))
+	spot.add_child(BuildingFactory3D.cyl(4.4, 0.10, ice, Vector3(1.1, 0.10, 0.1), 20))
+	spot.add_child(BuildingFactory3D.cyl(3.2, 0.04, ice_deep, Vector3(1.1, 0.16, 0.1), 18))
+	spot.add_child(BuildingFactory3D.cyl(0.62, 0.05, hole, Vector3(2.3, 0.20, 0.9), 14))
+	spot.add_child(BuildingFactory3D.cyl(0.78, 0.03, snow, Vector3(2.3, 0.19, 0.9), 14))
+	spot.add_child(BuildingFactory3D.cyl(0.48, 0.05, hole, Vector3(2.3, 0.22, 0.9), 12))
+	# dock running from the hut out over the ice
+	for i in 9:
+		var plank := BuildingFactory3D.box(Vector3(1.35, 0.10, 0.34), wood if i % 2 == 0 else wood_dark, Vector3(-0.15, 0.42, 2.6 - i * 0.40))
+		spot.add_child(plank)
+	for z in [2.5, 1.1, -0.4]:
+		spot.add_child(BuildingFactory3D.box(Vector3(0.14, 0.72, 0.14), wood_dark, Vector3(-0.72, 0.18, z)))
+		spot.add_child(BuildingFactory3D.box(Vector3(0.14, 0.72, 0.14), wood_dark, Vector3(0.42, 0.18, z)))
+	spot.add_child(BuildingFactory3D.box(Vector3(0.10, 0.10, 3.4), wood_dark, Vector3(-0.72, 0.78, 1.0)))
+	spot.add_child(BuildingFactory3D.box(Vector3(0.10, 0.10, 3.4), wood_dark, Vector3(0.42, 0.78, 1.0)))
+	# fishing hut beside the dock
+	var hut := Node3D.new()
+	hut.position = Vector3(-3.1, 0.0, 1.5)
+	hut.rotation.y = deg_to_rad(18.0)
+	spot.add_child(hut)
+	hut.add_child(BuildingFactory3D.box(Vector3(2.4, 1.7, 2.0), wood, Vector3(0, 0.9, 0)))
+	for i in 4:
+		hut.add_child(BuildingFactory3D.box(Vector3(2.46, 0.08, 2.06), wood_dark, Vector3(0, 0.35 + i * 0.38, 0)))
+	BuildingFactory3D.pitched_roof(hut, 2.9, 2.4, 0.85, 1.75, wood_dark, snow)
+	hut.add_child(BuildingFactory3D.box(Vector3(0.72, 1.2, 0.08), wood_dark, Vector3(0.15, 0.64, 1.04)))
+	hut.add_child(BuildingFactory3D.box(Vector3(0.48, 0.40, 0.06), BuildingFactory3D.make_mat(Color(0.95, 0.78, 0.4), 0.4, 0.0, Color(1.0, 0.72, 0.28), 1.3), Vector3(-0.7, 1.05, 1.04)))
+	hut.add_child(BuildingFactory3D.box(Vector3(0.36, 0.9, 0.36), stone, Vector3(0.7, 2.35, -0.35)))
+	hut.add_child(BuildingFactory3D.box(Vector3(0.48, 0.10, 0.48), wood_dark, Vector3(0.7, 2.82, -0.35)))
+	# rod, bucket and a small catch basket on the dock
+	var rod := BuildingFactory3D.cyl(0.04, 2.1, wood_dark, Vector3(0.2, 0.95, -1.3), 6)
+	rod.rotation_degrees = Vector3(18, 0, 58)
+	spot.add_child(rod)
+	spot.add_child(BuildingFactory3D.cyl(0.20, 0.30, BuildingFactory3D.make_mat(Color(0.55, 0.42, 0.22)), Vector3(-0.45, 0.62, -1.0), 8))
+	spot.add_child(BuildingFactory3D.box(Vector3(0.55, 0.28, 0.4), wood, Vector3(0.55, 0.60, -0.2)))
+

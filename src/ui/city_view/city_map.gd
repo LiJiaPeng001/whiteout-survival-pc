@@ -64,11 +64,10 @@ func _build_world() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(64, 64)
+	plane.size = Vector2(120, 120)
 	ground.mesh = plane
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.62, 0.72, 0.82)
-	gmat.roughness = 0.95
+	var gmat := ShaderMaterial.new()
+	gmat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
 	ground.material_override = gmat
 	_world.add_child(ground)
 

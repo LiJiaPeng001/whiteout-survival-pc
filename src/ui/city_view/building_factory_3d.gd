@@ -46,6 +46,97 @@ static func spawn_kenney(parent: Node3D, path: String, pos: Vector3, yaw_deg: fl
 	return node
 
 
+
+static func add_cabin_roof(root: Node3D, scale: float, roof_file: String) -> void:
+	var wood := make_mat(Color(0.42, 0.24, 0.12), 0.82)
+	var wood_dark := make_mat(Color(0.30, 0.16, 0.08), 0.8)
+	var snow := make_mat(Color(0.80, 0.87, 0.94), 0.92)
+	var snow_shade := make_mat(Color(0.66, 0.76, 0.86), 0.94)
+	var half := scale * 0.62
+	var depth := scale * 1.28
+	var rise := scale * 0.52
+	var y := scale * 0.96
+	var thick := 0.16
+	var panel_len := sqrt(half * half + rise * rise) + 0.18
+	var angle := atan2(rise, half)
+	for side in [-1.0, 1.0]:
+		var panel := box(Vector3(panel_len, thick, depth), wood, Vector3(side * half * 0.5, y + rise * 0.5, 0))
+		panel.rotation.z = -side * angle
+		root.add_child(panel)
+		var cap := box(Vector3(panel_len * 0.92, 0.10, depth * 0.90), snow if side < 0.0 else snow_shade, Vector3(side * half * 0.5, y + rise * 0.5 + 0.12, 0))
+		cap.rotation.z = -side * angle
+		root.add_child(cap)
+		# snow ridges so the roof reads as layered snow, not a flat slab
+		for k in 3:
+			var t := 0.22 + float(k) * 0.26
+			var rx: float = side * half * (1.0 - t)
+			var ry: float = y + rise * t + 0.16
+			var ridge := box(Vector3(0.10, 0.08, depth * 0.86), make_mat(Color(0.58, 0.70, 0.82)), Vector3(rx, ry, 0))
+			ridge.rotation.z = -side * angle
+			root.add_child(ridge)
+	# ridge cap
+	root.add_child(box(Vector3(0.22, 0.16, depth + 0.08), wood_dark, Vector3(0, y + rise + 0.08, 0)))
+	root.add_child(box(Vector3(0.34, 0.10, depth * 0.92), snow, Vector3(0, y + rise + 0.18, 0)))
+	# closed gable ends
+	for zside in [-1.0, 1.0]:
+		var gable := prism_gable(half * 0.92, rise * 0.92, 0.12, wood)
+		gable.position = Vector3(0, y, zside * (depth * 0.5 - 0.02))
+		root.add_child(gable)
+	if roof_file.contains("chimney"):
+		add_stone_chimney(root, Vector3(scale * 0.28, y + rise * 0.35, -scale * 0.18))
+	elif roof_file.contains("dormer"):
+		var dormer := box(Vector3(0.85, 0.7, 0.7), wood, Vector3(0.15, y + rise * 0.42, depth * 0.28))
+		root.add_child(dormer)
+		root.add_child(box(Vector3(0.42, 0.38, 0.08), make_mat(Color(0.95, 0.78, 0.38), 0.4, 0.0, Color(1.0, 0.7, 0.25), 1.4), Vector3(0.15, y + rise * 0.42, depth * 0.28 + 0.38)))
+		var d_roof := box(Vector3(1.05, 0.12, 0.9), snow, Vector3(0.15, y + rise * 0.42 + 0.42, depth * 0.28))
+		root.add_child(d_roof)
+
+
+static func prism_gable(half_w: float, height: float, thickness: float, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z0 := -thickness * 0.5
+	var z1 := thickness * 0.5
+	var pts := [
+		Vector3(-half_w, 0, z0), Vector3(half_w, 0, z0), Vector3(0, height, z0),
+		Vector3(half_w, 0, z1), Vector3(-half_w, 0, z1), Vector3(0, height, z1),
+	]
+	# Front and back triangles. Winding is reversed so generated normals face outward;
+	# inward normals made the gables read as black holes.
+	var faces := [
+		Vector3(-half_w, 0, z1), Vector3(half_w, 0, z1), Vector3(0, height, z1),
+		Vector3(half_w, 0, z0), Vector3(-half_w, 0, z0), Vector3(0, height, z0),
+	]
+	for p in faces:
+		st.add_vertex(p)
+	# sides
+	var side_quads := [
+		[Vector3(-half_w, 0, z0), Vector3(-half_w, 0, z1), Vector3(0, height, z1), Vector3(0, height, z0)],
+		[Vector3(half_w, 0, z1), Vector3(half_w, 0, z0), Vector3(0, height, z0), Vector3(0, height, z1)],
+		[Vector3(-half_w, 0, z1), Vector3(half_w, 0, z1), Vector3(half_w, 0, z0), Vector3(-half_w, 0, z0)],
+	]
+	for q in side_quads:
+		st.add_vertex(q[0]); st.add_vertex(q[1]); st.add_vertex(q[2])
+		st.add_vertex(q[0]); st.add_vertex(q[2]); st.add_vertex(q[3])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	if mat is BaseMaterial3D:
+		(mat as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	return mi
+
+
+static func add_stone_chimney(root: Node3D, pos: Vector3) -> void:
+	var stone := make_mat(Color(0.38, 0.34, 0.32), 0.92)
+	var dark := make_mat(Color(0.22, 0.20, 0.19), 0.9)
+	var stack := box(Vector3(0.42, 1.15, 0.42), stone, pos + Vector3(0, 0.55, 0))
+	stack.name = "Chimney"
+	root.add_child(stack)
+	root.add_child(box(Vector3(0.54, 0.12, 0.54), dark, pos + Vector3(0, 1.16, 0)))
+	root.add_child(box(Vector3(0.28, 0.08, 0.28), make_mat(Color(0.08, 0.07, 0.07)), pos + Vector3(0, 1.24, 0)))
+
+
 static func add_log_cabin(root: Node3D, scale: float, roof_file: String, front: String, side_a: String, side_b: String) -> void:
 	var h := "res://assets/kenney/holiday/"
 	spawn_kenney(root, h + "floor-wood.glb", Vector3.ZERO, 0.0, scale)
@@ -53,7 +144,9 @@ static func add_log_cabin(root: Node3D, scale: float, roof_file: String, front: 
 	spawn_kenney(root, h + "cabin-wall.glb", Vector3.ZERO, 180.0, scale)
 	spawn_kenney(root, h + side_a, Vector3.ZERO, 90.0, scale)
 	spawn_kenney(root, h + side_b, Vector3.ZERO, -90.0, scale)
-	spawn_kenney(root, h + roof_file, Vector3(0, scale, 0), 0.0, scale)
+	# Original pitched roof. Kenney snow roofs are nearly the same white as the ground,
+	# so only their orange gable boards and ridge edges remained visible and read as broken slabs.
+	add_cabin_roof(root, scale, roof_file)
 	for yaw in [0.0, 90.0, 180.0, 270.0]:
 		spawn_kenney(root, h + "cabin-corner-logs.glb", Vector3.ZERO, yaw, scale)
 
@@ -377,14 +470,17 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
 	steam_puffs.position = Vector3(sx, 2.35, sz + 0.15)
-	var steam_mat := make_mat(Color(0.9, 0.93, 0.96, 0.8), 1.0)
+	var steam_mat := make_mat(Color(0.86, 0.91, 0.96, 0.92), 1.0)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in 5:
+	var steam_edge := make_mat(Color(0.62, 0.72, 0.82, 0.55), 1.0)
+	steam_edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	steam_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in 6:
 		var plume := SphereMesh.new()
-		plume.radius = 0.2 + i * 0.06
-		plume.height = plume.radius * 2.0
-		var puff := mesh_instance(plume, steam_mat, Vector3(0.04 * sin(i * 1.7), 0.25 + i * 0.42, 0.02 * i))
+		plume.radius = 0.26 + i * 0.045
+		plume.height = plume.radius * 2.4
+		var puff := mesh_instance(plume, steam_mat, Vector3(0.08 * sin(i * 1.3), 0.12 + i * 0.32, 0.03 * cos(i)))
 		steam_puffs.add_child(puff)
 	root.add_child(steam_puffs)
 
@@ -397,9 +493,12 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	smoke_puffs.position = Vector3(0.7, 4.3, -0.2)
 	var sm := make_mat(Color(0.82, 0.84, 0.88, 0.62), 1.0)
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in 5:
-		var plume := cyl(0.14 + i * 0.06, 0.75, sm, Vector3(0.12 * i, 0.45 + i * 0.68, -0.05 * i), 8, 0.22 + i * 0.07)
-		smoke_puffs.add_child(plume)
+	for i in 4:
+		var plume := SphereMesh.new()
+		plume.radius = 0.16 + i * 0.05
+		plume.height = plume.radius * 1.6
+		var puff := mesh_instance(plume, sm, Vector3(0.08 * i, 0.25 + i * 0.38, -0.03 * i))
+		smoke_puffs.add_child(puff)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
@@ -514,8 +613,8 @@ static func _build_lumber(root: Node3D, name_zh: String) -> void:
 	add_collision(root, Vector3(5.4, 3.2, 4.8))
 	add_nameplate(root, name_zh)
 	var plate: Node3D = root.get_node("Nameplate")
-	# Beside the yard, not in front of the saw or the log stack.
-	plate.position = Vector3(-2.6, 0.02, 2.5)
+	# Opposite side of the yard so the reversed lumber camera keeps the nameplate on screen.
+	plate.position = Vector3(0.2, 0.02, 3.4)
 	selection_ring(root, 2.6)
 
 static func _build_cabin(root: Node3D, name_zh: String, wall: Color, roof: Color, kind: String) -> void:
@@ -563,22 +662,14 @@ static func _build_cabin(root: Node3D, name_zh: String, wall: Color, roof: Color
 
 
 static func _build_tent(root: Node3D, name_zh: String, cloth: Color, banner: Color) -> void:
-	var c := make_mat(cloth, 0.85)
-	var pole := make_mat(Color(0.35, 0.25, 0.15), 0.8)
-	# A-frame tent silhouette
-	root.add_child(box(Vector3(3.0, 0.12, 2.4), make_mat(Color(0.6, 0.55, 0.45)), Vector3(0, 0.06, 0)))
-	var left := box(Vector3(0.12, 2.2, 2.2), c, Vector3(-0.7, 1.1, 0))
-	left.rotation_degrees = Vector3(0, 0, 28)
-	root.add_child(left)
-	var right := box(Vector3(0.12, 2.2, 2.2), c, Vector3(0.7, 1.1, 0))
-	right.rotation_degrees = Vector3(0, 0, -28)
-	root.add_child(right)
-	root.add_child(box(Vector3(0.12, 2.4, 0.12), pole, Vector3(0, 1.2, 1.0)))
-	root.add_child(box(Vector3(0.12, 2.4, 0.12), pole, Vector3(0, 1.2, -1.0)))
-	root.add_child(box(Vector3(0.7, 0.45, 0.06), make_mat(banner), Vector3(0.55, 2.0, 1.0)))
-	add_collision(root, Vector3(3.2, 2.6, 2.8))
+	# Barracks as a small log cabin with a colored banner, not thin tilted slabs.
+	add_log_cabin(root, 2.15, "cabin-roof-snow-point.glb", "cabin-doorway.glb", "cabin-wall.glb", "cabin-window-a.glb")
+	root.add_child(box(Vector3(0.1, 2.3, 0.1), make_mat(Color(0.32, 0.22, 0.12)), Vector3(1.55, 1.25, 1.35)))
+	root.add_child(box(Vector3(0.85, 0.48, 0.06), make_mat(banner), Vector3(2.0, 2.15, 1.35)))
+	root.add_child(box(Vector3(0.7, 0.12, 0.08), make_mat(cloth), Vector3(1.95, 1.82, 1.35)))
+	add_collision(root, Vector3(3.6, 3.4, 3.6))
 	add_nameplate(root, name_zh)
-	selection_ring(root, 1.9)
+	selection_ring(root, 2.0)
 
 
 static func _build_hall(root: Node3D, name_zh: String, wall: Color) -> void:
