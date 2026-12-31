@@ -30,6 +30,8 @@ var hero_xp: float = 0.0
 var formation: Array = ["", "", "", "", ""]
 var highest_cleared: int = 0
 var idle_seconds: float = 0.0
+var sweep_used: int = 0
+var sweep_day: int = 1
 var rng_seed: int = 20261230
 
 var _rng := RandomNumberGenerator.new()
@@ -68,6 +70,8 @@ func setup_new_game() -> void:
 	formation = ["", "", "", "", ""]
 	highest_cleared = 0
 	idle_seconds = 0.0
+	sweep_used = 0
+	sweep_day = GameClock.get_day()
 	for hid in start.get("heroes", []):
 		_grant_hero(str(hid))
 	auto_formation()
@@ -108,6 +112,8 @@ func from_dict(data: Dictionary) -> void:
 				formation[i] = hid
 	highest_cleared = clampi(int(data.get("highest_cleared", 0)), 0, stage_count())
 	idle_seconds = clampf(float(data.get("idle_seconds", 0.0)), 0.0, idle_cap())
+	sweep_used = int(data.get("sweep_used", 0))
+	sweep_day = int(data.get("sweep_day", GameClock.get_day()))
 	rng_seed = int(data.get("rng_seed", 20261230))
 	_rng.seed = rng_seed
 	_rng.state = int(data.get("rng_state", _rng.state))
@@ -123,6 +129,8 @@ func to_dict() -> Dictionary:
 		"formation": formation.duplicate(),
 		"highest_cleared": highest_cleared,
 		"idle_seconds": idle_seconds,
+		"sweep_used": sweep_used,
+		"sweep_day": sweep_day,
 		"rng_seed": rng_seed,
 		"rng_state": _rng.state,
 	}
@@ -565,6 +573,63 @@ func apply_battle_result(stage: int, victory: bool) -> Dictionary:
 	hero_xp += float(reward.hero_xp)
 	tickets += int(reward.tickets)
 	log_message.emit("探险第 %d 关通过" % stage)
+	changed.emit()
+	return reward
+
+
+
+func _sweep_cfg(key: String, fallback: float) -> float:
+	return float(cfg.get("sweep", {}).get(key, fallback))
+
+
+func daily_sweep_limit() -> int:
+	return int(_sweep_cfg("daily_limit", 5))
+
+
+func sweep_remaining() -> int:
+	_ensure_sweep_day()
+	return maxi(0, daily_sweep_limit() - sweep_used)
+
+
+func _ensure_sweep_day() -> void:
+	var day := GameClock.get_day()
+	if day != sweep_day:
+		sweep_day = day
+		sweep_used = 0
+
+
+func can_sweep() -> Dictionary:
+	var result := {"ok": false, "reason": ""}
+	_ensure_sweep_day()
+	if highest_cleared <= 0:
+		result.reason = "尚未通关任何关卡"
+		return result
+	if sweep_remaining() <= 0:
+		result.reason = "今日扫荡次数已用完"
+		return result
+	result.ok = true
+	return result
+
+
+## Sweep the highest cleared stage for partial rewards. Counts toward daily intel.
+func sweep() -> Dictionary:
+	var gate := can_sweep()
+	if not bool(gate.get("ok", false)):
+		log_message.emit(str(gate.get("reason", "无法扫荡")))
+		return {}
+	var stage := highest_cleared
+	var full := stage_reward(stage)
+	var ratio := _sweep_cfg("reward_ratio", 0.5)
+	var reward := {
+		"hero_xp": int(floor(float(full.get("hero_xp", 0)) * ratio)),
+		"food": int(floor(float(full.get("food", 0)) * ratio)),
+		"tickets": 1 if int(full.get("tickets", 0)) > 0 and ratio >= 0.5 else 0,
+		"stage": stage,
+	}
+	hero_xp += float(reward.hero_xp)
+	tickets += int(reward.tickets)
+	sweep_used += 1
+	log_message.emit("扫荡第 %d 关" % stage)
 	changed.emit()
 	return reward
 

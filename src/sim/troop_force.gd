@@ -228,6 +228,93 @@ func start_training(troop_class: String, tier: String, count: int, hearth_level:
 	return true
 
 
+
+func promotion_def(from_tier: String, to_tier: String) -> Dictionary:
+	var key := "%s_to_%s" % [from_tier, to_tier]
+	var promo: Dictionary = cfg.get("promotion", {})
+	var entry: Variant = promo.get(key, {})
+	return entry if typeof(entry) == TYPE_DICTIONARY else {}
+
+
+func can_promote(troop_class: String, from_tier: String, count: int, barracks_level: int, resources: Dictionary) -> Dictionary:
+	var result := {"ok": false, "reason": ""}
+	if troop_class not in CLASSES:
+		result.reason = "未知兵种"
+		return result
+	var to_tier := ""
+	if from_tier == "t1":
+		to_tier = "t2"
+	elif from_tier == "t2":
+		to_tier = "t3"
+	else:
+		result.reason = "已是最高兵阶"
+		return result
+	if count <= 0:
+		result.reason = "数量无效"
+		return result
+	if get_ready(troop_class, from_tier) < count:
+		result.reason = "可晋升士兵不足"
+		return result
+	var def := promotion_def(from_tier, to_tier)
+	if def.is_empty():
+		result.reason = "缺少晋升数据"
+		return result
+	if barracks_level < int(def.get("barracks_level", 1)):
+		result.reason = "兵营需要 %d 级" % int(def.get("barracks_level", 1))
+		return result
+	var train_cfg: Dictionary = cfg.get("training", {})
+	if training_queue.size() >= int(train_cfg.get("max_queue", 3)):
+		result.reason = "训练队列已满"
+		return result
+	for rid in ["food", "wood", "metal"]:
+		var need := float(def.get(rid, 0)) * float(count)
+		if float(resources.get(rid, 0.0)) + 0.001 < need:
+			result.reason = "资源不足"
+			return result
+	result.ok = true
+	result.to_tier = to_tier
+	return result
+
+
+func promote_cost(from_tier: String, to_tier: String, count: int) -> Dictionary:
+	var def := promotion_def(from_tier, to_tier)
+	var n := float(maxi(0, count))
+	return {
+		"food": float(def.get("food", 0)) * n,
+		"wood": float(def.get("wood", 0)) * n,
+		"metal": float(def.get("metal", 0)) * n,
+	}
+
+
+func start_promote(troop_class: String, from_tier: String, count: int, barracks_level: int, resources: Dictionary) -> bool:
+	var gate := can_promote(troop_class, from_tier, count, barracks_level, resources)
+	if not bool(gate.get("ok", false)):
+		_push_log(str(gate.get("reason", "无法晋升")))
+		return false
+	var to_tier := str(gate.get("to_tier", ""))
+	var cost := promote_cost(from_tier, to_tier, count)
+	for rid in cost:
+		resources[rid] = float(resources.get(rid, 0.0)) - float(cost[rid])
+	# Remove from ready immediately so they cannot march while promoting.
+	_set_count(ready, troop_class, from_tier, get_ready(troop_class, from_tier) - count)
+	var def := promotion_def(from_tier, to_tier)
+	var job := {
+		"id": "promo_%d" % _next_job_id,
+		"kind": "promote",
+		"troop_class": troop_class,
+		"tier": to_tier,
+		"from_tier": from_tier,
+		"remaining_count": count,
+		"unit_seconds": float(def.get("seconds", 5)),
+		"progress": 0.0,
+	}
+	_next_job_id += 1
+	training_queue.append(job)
+	_push_log("开始晋升 %d 名%s → %s" % [count, get_tier_name_zh(from_tier) + get_class_name_zh(troop_class), get_tier_name_zh(to_tier)])
+	changed.emit()
+	return true
+
+
 ## Removes ready troops for a march. composition keys like "infantry_t1".
 ## Returns the taken composition, or empty if not enough troops.
 func take_for_march(composition: Dictionary) -> Dictionary:
@@ -336,7 +423,8 @@ func _tick_training(delta: float) -> void:
 	job["progress"] = progress
 	training_queue[0] = job
 	if finished > 0:
-		_push_log("训练完成 %d 名%s%s" % [finished, get_tier_name_zh(str(job.get("tier", ""))), get_class_name_zh(str(job.get("troop_class", "")))])
+		var done_label := "晋升完成" if str(job.get("kind", "train")) == "promote" else "训练完成"
+		_push_log("%s %d 名%s%s" % [done_label, finished, get_tier_name_zh(str(job.get("tier", ""))), get_class_name_zh(str(job.get("troop_class", "")))])
 		troops_trained.emit(finished)
 		changed.emit()
 	if int(job.get("remaining_count", 0)) <= 0:

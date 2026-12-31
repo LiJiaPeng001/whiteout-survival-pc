@@ -278,12 +278,25 @@ func _refresh() -> void:
 	_update_detail()
 
 
+
+func _report_history_text() -> String:
+	var world: MarchSystem = GameSession.world
+	if world == null or world.report_log.is_empty():
+		return ""
+	var lines: PackedStringArray = ["最近战报："]
+	for i in mini(5, world.report_log.size()):
+		var item: Dictionary = world.report_log[i]
+		var tag := "胜" if bool(item.get("victory", false)) else "负"
+		lines.append("  [%s] %s · %d 回合" % [tag, str(item.get("node_name", "未知")), int(item.get("rounds", 0))])
+	return "
+".join(lines)
+
 func _show_report(report: Dictionary) -> void:
 	var scroll := get_node_or_null("%ReportScroll") as ScrollContainer
 	if scroll:
 		scroll.scroll_vertical = 0
 	if report.is_empty():
-		report_label.text = "暂无战报"
+		report_label.text = "暂无战报" + _report_history_text()
 		return
 	var lines: PackedStringArray = []
 	lines.append("战报 · %s" % str(report.get("node_name", "未知目标")))
@@ -321,6 +334,10 @@ func _show_report(report: Dictionary) -> void:
 		var events: Array = round.get("events", []) if typeof(round.get("events", [])) == TYPE_ARRAY else []
 		for ev in events:
 			lines.append("  · %s" % _localize_report_event(str(ev)))
+	var history := _report_history_text()
+	if not history.is_empty():
+		lines.append("")
+		lines.append(history.strip_edges())
 	report_label.text = "\n".join(lines)
 
 

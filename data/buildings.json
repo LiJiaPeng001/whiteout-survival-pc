@@ -427,6 +427,35 @@
       "cost_fuel_base": 15,
       "cost_metal_base": 12,
       "cost_metal_from_level": 2
+    },
+    {
+      "id": "storehouse",
+      "name_zh": "仓储库",
+      "name_en": "Storehouse",
+      "category": "economy",
+      "max_level": 20,
+      "unlock_core_level": 2,
+      "map_pos": [
+        5,
+        4
+      ],
+      "map_size": [
+        2,
+        2
+      ],
+      "color": "#a89060",
+      "unique": true,
+      "starts_built": false,
+      "start_level": 1,
+      "storage_bonus_base": 200,
+      "storage_bonus_per_level": 120,
+      "upgrade_base_seconds": 28,
+      "upgrade_seconds_per_level": 18,
+      "cost_wood_base": 70,
+      "cost_food_base": 40,
+      "cost_fuel_base": 15,
+      "cost_metal_base": 20,
+      "cost_metal_from_level": 3
     }
   ]
 }

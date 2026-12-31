@@ -1,5 +1,5 @@
 extends Control
-## Troop overview: ready counts, training from barracks, wounded in rest ward.
+## Troop overview: ready counts, training, promotion, wounded in rest ward.
 
 @onready var summary_label: Label = %SummaryLabel
 @onready var queue_label: Label = %QueueLabel
@@ -13,12 +13,15 @@ extends Control
 @onready var back_button: Button = %BackButton
 
 var _log_connected := false
+var _promote_button: Button
+var _promote_from: OptionButton
 
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	back_button.pressed.connect(func() -> void: GameSession.return_to_city())
 	train_button.pressed.connect(_on_train)
+	_setup_promote_ui()
 	_fill_options()
 	_connect_logs()
 	_refresh()
@@ -40,6 +43,28 @@ func _connect_logs() -> void:
 		return
 	GameSession.troops.log_message.connect(func(text: String) -> void: train_hint.text = text)
 	_log_connected = true
+
+
+func _setup_promote_ui() -> void:
+	var parent := train_button.get_parent()
+	if parent == null:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_promote_from = OptionButton.new()
+	_promote_from.custom_minimum_size = Vector2(160, 36)
+	_promote_from.add_item("晋升 1阶→2阶", 0)
+	_promote_from.set_item_metadata(0, "t1")
+	_promote_from.add_item("晋升 2阶→3阶", 1)
+	_promote_from.set_item_metadata(1, "t2")
+	row.add_child(_promote_from)
+	_promote_button = Button.new()
+	_promote_button.text = "晋升"
+	_promote_button.custom_minimum_size = Vector2(100, 36)
+	_promote_button.tooltip_text = "把现有士兵晋升到下一阶，占用训练队列"
+	_promote_button.pressed.connect(_on_promote)
+	row.add_child(_promote_button)
+	parent.add_child(row)
 
 
 func _fill_options() -> void:
@@ -97,7 +122,10 @@ func _refresh() -> void:
 		if typeof(job) != TYPE_DICTIONARY:
 			continue
 		var left := float(job.get("unit_seconds", 1)) - float(job.get("progress", 0))
-		queue_lines.append("训练中 %d×%s%s · 下一名约 %.0f 秒" % [
+		var kind := str(job.get("kind", "train"))
+		var prefix := "晋升中" if kind == "promote" else "训练中"
+		queue_lines.append("%s %d×%s%s · 下一名约 %.0f 秒" % [
+			prefix,
 			int(job.get("remaining_count", 0)),
 			troops.get_tier_label_zh(str(job.get("tier", ""))),
 			troops.get_class_name_zh(str(job.get("troop_class", ""))),
@@ -126,6 +154,25 @@ func _on_train() -> void:
 	var barracks_id := str(class_entry.get("barracks_id", ""))
 	var barracks_level := _level(barracks_id)
 	var ok := troops.start_training(troop_class, tier, count, sim.get_hearth_level(), barracks_level, sim.resources)
+	if ok:
+		sim.changed.emit()
+		GameSession.save_game()
+	_refresh()
+
+
+func _on_promote() -> void:
+	var troops: TroopForce = GameSession.troops
+	var sim: CitySim = GameSession.sim
+	if troops == null or sim == null or _promote_from == null:
+		return
+	var troop_class := str(train_class.get_item_metadata(train_class.selected))
+	var from_tier := str(_promote_from.get_item_metadata(_promote_from.selected))
+	var count := int(train_count.get_item_metadata(train_count.selected))
+	var classes: Dictionary = troops.cfg.get("classes", {})
+	var class_entry: Dictionary = classes.get(troop_class, {}) if typeof(classes.get(troop_class, {})) == TYPE_DICTIONARY else {}
+	var barracks_id := str(class_entry.get("barracks_id", ""))
+	var barracks_level := _level(barracks_id)
+	var ok := troops.start_promote(troop_class, from_tier, count, barracks_level, sim.resources)
 	if ok:
 		sim.changed.emit()
 		GameSession.save_game()

@@ -1,0 +1,71 @@
+{
+  "_comment": "Frost Beacon intel missions. Original single-player daily content inspired by lighthouse/intel loops.",
+  "unlock_hearth_level": 2,
+  "missions_per_day": 3,
+  "mission_pool": [
+    {
+      "id": "intel_gather",
+      "name_zh": "霜原补给",
+      "desc_zh": "完成采集行军",
+      "metric": "gather_done",
+      "target": 2,
+      "reward": { "food": 80, "wood": 80, "hero_xp": 40 }
+    },
+    {
+      "id": "intel_beast",
+      "name_zh": "清剿野兽",
+      "desc_zh": "击败世界地图野兽",
+      "metric": "beast_win",
+      "target": 1,
+      "reward": { "metal": 40, "hero_xp": 60, "tickets": 1 }
+    },
+    {
+      "id": "intel_explore",
+      "name_zh": "雪径探查",
+      "desc_zh": "探险通关或扫荡",
+      "metric": "explore_clear",
+      "target": 1,
+      "reward": { "hero_xp": 80, "food": 60 }
+    },
+    {
+      "id": "intel_train",
+      "name_zh": "整训部队",
+      "desc_zh": "训练士兵",
+      "metric": "troops_trained",
+      "target": 20,
+      "reward": { "wood": 60, "metal": 30, "hero_xp": 40 }
+    },
+    {
+      "id": "intel_upgrade",
+      "name_zh": "加固营地",
+      "desc_zh": "完成建筑建造或升级",
+      "metric": "building_done",
+      "target": 1,
+      "reward": { "food": 50, "wood": 100, "fuel": 40 }
+    },
+    {
+      "id": "intel_recruit",
+      "name_zh": "寻访英杰",
+      "desc_zh": "进行英雄招募",
+      "metric": "hero_recruit",
+      "target": 1,
+      "reward": { "tickets": 1, "hero_xp": 50 }
+    },
+    {
+      "id": "intel_research",
+      "name_zh": "研习新知",
+      "desc_zh": "完成一项研究",
+      "metric": "research_done",
+      "target": 1,
+      "reward": { "wood": 80, "metal": 40, "hero_xp": 50 }
+    },
+    {
+      "id": "intel_sweep",
+      "name_zh": "旧路扫荡",
+      "desc_zh": "完成探险扫荡",
+      "metric": "sweep_done",
+      "target": 2,
+      "reward": { "hero_xp": 70, "food": 40, "wood": 40 }
+    }
+  ]
+}

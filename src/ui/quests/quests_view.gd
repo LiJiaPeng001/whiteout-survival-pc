@@ -1,5 +1,5 @@
 extends Control
-## Phase 5 quest screen: chapter quests, daily quests and growth goals.
+## Quest screen: chapter, daily, growth goals and frost-beacon intel.
 
 var _tab: String = "chapter"
 var _tab_buttons: Dictionary = {}
@@ -13,7 +13,7 @@ var _signature := ""
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	var requested := GameSession.quest_tab
-	if requested in ["chapter", "daily", "growth"]:
+	if requested in ["chapter", "daily", "growth", "intel"]:
 		_tab = requested
 	_build_ui()
 	_refresh()
@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	root.add_child(tabs)
-	for entry in [["chapter", "章节任务"], ["daily", "每日任务"], ["growth", "成长目标"]]:
+	for entry in [["chapter", "章节任务"], ["daily", "每日任务"], ["growth", "成长目标"], ["intel", "霜灯情报"]]:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(150, 40)
 		var key := str(entry[0])
@@ -119,6 +119,13 @@ func _compute_signature() -> String:
 	parts.append(str(q.daily_claimed.size()))
 	parts.append(str(q.growth_claimed.size()))
 	parts.append(str(q.daily_all_claimed))
+	var beacon = GameSession.beacon
+	if beacon != null:
+		parts.append(str(beacon.day))
+		parts.append(str(beacon.counters))
+		parts.append(str(beacon.claimed))
+		for m in beacon.active:
+			parts.append(str(m.get("id", "")))
 	return "|".join(parts)
 
 
@@ -140,6 +147,8 @@ func _refresh() -> void:
 			_fill_daily(q)
 		"growth":
 			_fill_growth(q)
+		"intel":
+			_fill_intel()
 		_:
 			_fill_chapter(q)
 
@@ -275,3 +284,53 @@ func _fill_growth(q: QuestBoard) -> void:
 				q.claim_growth(id)
 				_after_claim()
 		)
+
+func _reward_text(reward: Variant) -> String:
+	if typeof(reward) != TYPE_DICTIONARY:
+		return ""
+	var parts: PackedStringArray = []
+	var names := {"food": "食物", "wood": "木材", "fuel": "燃料", "metal": "金属", "hero_xp": "英雄经验", "tickets": "招募券"}
+	for rid in ["food", "wood", "fuel", "metal", "hero_xp", "tickets"]:
+		var amount := int(reward.get(rid, 0))
+		if amount > 0:
+			parts.append("%s %d" % [names.get(rid, rid), amount])
+	return "、".join(parts)
+
+
+func _fill_intel() -> void:
+	var beacon = GameSession.beacon
+	var sim = GameSession.sim
+	if beacon == null or sim == null:
+		_header.text = "霜灯情报"
+		_summary.text = "情报系统未就绪"
+		return
+	var hearth := sim.get_hearth_level()
+	if not beacon.is_unlocked(hearth):
+		_header.text = "霜灯情报（未解锁）"
+		_summary.text = "暖核达到 %d 级后，每日会刷新 3 条单人情报任务。" % int(beacon.cfg.get("unlock_hearth_level", 2))
+		return
+	_header.text = "霜灯情报 · 第 %d 天" % GameClock.get_day()
+	var claimed_n := 0
+	for m in beacon.active:
+		if beacon.is_claimed(str(m.get("id", ""))):
+			claimed_n += 1
+	_summary.text = "每日刷新的单人情报。已领取 %d/%d。完成采集、打怪、探险、训练等行动会推进进度。" % [claimed_n, beacon.active.size()]
+	for m in beacon.active:
+		var id := str(m.get("id", ""))
+		var state := "progress"
+		if beacon.is_claimed(id):
+			state = "claimed"
+		elif beacon.is_complete(m):
+			state = "claim"
+		_quest_row(
+			str(m.get("name_zh", "")),
+			str(m.get("desc_zh", "")),
+			beacon.progress_of(m),
+			int(m.get("target", 1)),
+			_reward_text(m.get("reward", {})),
+			state,
+			func() -> void:
+				beacon.claim(id)
+				_after_claim()
+		)
+

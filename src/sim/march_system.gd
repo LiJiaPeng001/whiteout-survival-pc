@@ -18,6 +18,8 @@ var marches: Array = []
 ## Up to 3 hero ids preferred for expeditions.
 var formation: Array = ["", "", ""]
 var last_report: Dictionary = {}
+var report_log: Array = []
+const REPORT_LOG_MAX := 10
 var _next_march_id: int = 1
 ## Runtime stock / respawn state keyed by node id. Persisted in the save.
 var node_runtime: Dictionary = {}
@@ -28,6 +30,7 @@ func setup_new_game() -> void:
 	marches.clear()
 	formation = ["", "", ""]
 	last_report = {}
+	report_log.clear()
 	_next_march_id = 1
 	node_runtime.clear()
 	_ensure_all_node_runtime()
@@ -39,6 +42,7 @@ func from_dict(data: Dictionary) -> void:
 	marches.clear()
 	formation = ["", "", ""]
 	last_report = {}
+	report_log.clear()
 	_next_march_id = int(data.get("next_march_id", 1))
 	var saved_formation: Variant = data.get("formation", [])
 	if typeof(saved_formation) == TYPE_ARRAY:
@@ -52,6 +56,12 @@ func from_dict(data: Dictionary) -> void:
 	var report: Variant = data.get("last_report", {})
 	if typeof(report) == TYPE_DICTIONARY:
 		last_report = (report as Dictionary).duplicate(true)
+	report_log.clear()
+	var logs: Variant = data.get("report_log", [])
+	if typeof(logs) == TYPE_ARRAY:
+		for item in logs:
+			if typeof(item) == TYPE_DICTIONARY:
+				report_log.append((item as Dictionary).duplicate(true))
 	node_runtime.clear()
 	var saved_runtime: Variant = data.get("node_runtime", {})
 	if typeof(saved_runtime) == TYPE_DICTIONARY:
@@ -68,6 +78,7 @@ func to_dict() -> Dictionary:
 		"marches": marches.duplicate(true),
 		"formation": formation.duplicate(),
 		"last_report": last_report.duplicate(true),
+		"report_log": report_log.duplicate(true),
 		"next_march_id": _next_march_id,
 		"node_runtime": node_runtime.duplicate(true),
 	}
@@ -467,6 +478,20 @@ func _on_arrive(m: Dictionary, troops: TroopForce, heroes: HeroRoster, city: Cit
 		report["node_name"] = str(node.get("name_zh", ""))
 		report["heroes"] = (m.get("heroes", []) as Array).duplicate()
 		last_report = report
+		var round_count := 0
+		var rounds_raw: Variant = report.get("rounds", [])
+		if typeof(rounds_raw) == TYPE_ARRAY:
+			round_count = (rounds_raw as Array).size()
+		elif typeof(rounds_raw) == TYPE_FLOAT or typeof(rounds_raw) == TYPE_INT:
+			round_count = int(rounds_raw)
+		report_log.insert(0, {
+			"node_name": str(report.get("node_name", "")),
+			"victory": bool(report.get("victory", false)),
+			"rounds": round_count,
+			"summary": str(report.get("summary", "")),
+		})
+		while report_log.size() > REPORT_LOG_MAX:
+			report_log.remove_at(report_log.size() - 1)
 		battle_resolved.emit(report)
 		if bool(report.get("victory", false)):
 			var rewards: Dictionary = node.get("rewards", {}) if typeof(node.get("rewards", {})) == TYPE_DICTIONARY else {}

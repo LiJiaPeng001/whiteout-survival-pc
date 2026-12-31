@@ -25,6 +25,7 @@ var blizzard_remaining: float = 0.0
 var next_blizzard_at: float = 0.0
 var build_queue_uid: String = ""
 var notices: PackedStringArray = []
+var morale: float = 70.0
 
 var _survivor_cfg: Dictionary = {}
 var _weather_cfg: Dictionary = {}
@@ -93,6 +94,7 @@ func from_dict(data: Dictionary) -> void:
 	hearth_on = bool(data.get("hearth_on", true))
 	hearth_max_power = bool(data.get("hearth_max_power", false))
 	temperature = float(data.get("temperature", _weather_cfg.get("comfortable_temperature", 5.0)))
+	morale = float(data.get("morale", 70.0))
 	weather_id = str(data.get("weather_id", "clear"))
 	blizzard_remaining = maxf(0.0, float(data.get("blizzard_remaining", 0.0)))
 	next_blizzard_at = float(data.get("next_blizzard_at", GameClock.SECONDS_PER_DAY * 1.2))
@@ -112,6 +114,7 @@ func to_dict() -> Dictionary:
 		"hearth_on": hearth_on,
 		"hearth_max_power": hearth_max_power,
 		"temperature": temperature,
+		"morale": morale,
 		"weather_id": weather_id,
 		"blizzard_remaining": blizzard_remaining,
 		"next_blizzard_at": next_blizzard_at,
@@ -129,6 +132,7 @@ func tick(delta_sim: float) -> void:
 	_tick_upgrades(delta_sim)
 	_tick_hearth_and_temperature(delta_sim)
 	_tick_survivors(delta_sim)
+	_recompute_morale()
 	_tick_production(delta_sim)
 	_recompute_storage_and_rates(delta_sim)
 	changed.emit()
@@ -737,6 +741,116 @@ func _tick_survivors(delta_sim: float) -> void:
 			survivors[i] = s
 
 
+
+func get_morale() -> float:
+	return morale
+
+
+func get_morale_label() -> String:
+	var m := int(round(morale))
+	if m >= 80:
+		return "士气高昂 %d" % m
+	if m >= 55:
+		return "士气平稳 %d" % m
+	if m >= 35:
+		return "士气低落 %d" % m
+	return "士气崩溃 %d" % m
+
+
+func morale_production_mult() -> float:
+	var cfg: Dictionary = _survivor_cfg.get("morale", {})
+	var lo := float(cfg.get("production_at_zero", 0.7))
+	var hi := float(cfg.get("production_at_full", 1.15))
+	return lerpf(lo, hi, clampf(morale / 100.0, 0.0, 1.0))
+
+
+func _recompute_morale() -> void:
+	var cfg: Dictionary = _survivor_cfg.get("morale", {})
+	var score := 0.0
+	var tw := float(cfg.get("temp_weight", 30))
+	var bw := float(cfg.get("beds_weight", 25))
+	var kw := float(cfg.get("kitchen_weight", 25))
+	var fw := float(cfg.get("food_weight", 20))
+	# Temperature comfort 0..1
+	var comfortable := float(_weather_cfg.get("comfortable_temperature", 5.0))
+	var cold := float(_weather_cfg.get("cold_threshold", -2.0))
+	var critical := float(_weather_cfg.get("critical_threshold", -12.0))
+	var temp_score := 1.0
+	if temperature <= critical:
+		temp_score = 0.0
+	elif temperature <= cold:
+		temp_score = 0.35
+	elif temperature < comfortable:
+		temp_score = 0.7
+	score += tw * temp_score
+	# Beds
+	var beds := get_beds()
+	var pop := survivors.size()
+	var bed_score := 1.0 if pop <= 0 else clampf(float(beds) / float(maxi(1, pop)), 0.0, 1.0)
+	if beds < pop:
+		bed_score *= 0.5
+	score += bw * bed_score
+	# Kitchen level
+	var kitchen := get_building("kitchen")
+	var kitchen_score := 0.2
+	if not kitchen.is_empty() and bool(kitchen.get("built", false)):
+		kitchen_score = clampf(float(int(kitchen.get("level", 1))) / 8.0, 0.35, 1.0)
+	score += kw * kitchen_score
+	# Food stock
+	var food := float(resources.get("food", 0.0))
+	var need := float(_survivor_cfg.get("food_per_second", 0.035)) * float(maxi(1, pop)) * 120.0
+	var food_score := clampf(food / maxf(1.0, need), 0.0, 1.0)
+	score += fw * food_score
+	# Sick penalty
+	var sick := count_survivors("sick")
+	if pop > 0 and sick > 0:
+		score *= clampf(1.0 - 0.12 * float(sick) / float(pop), 0.55, 1.0)
+	morale = clampf(score, 0.0, 100.0)
+
+
+## Assign idle healthy survivors into underfilled production buildings.
+## Priority: fuel, food, wood, metal, then other worker buildings.
+func auto_assign_workers() -> int:
+	var moved := 0
+	var priority := ["fuel_pit", "hunting_lodge", "lumber_camp", "ore_pit", "kitchen"]
+	var targets: Array = []
+	for id in priority:
+		var b := get_building(id)
+		if not b.is_empty():
+			targets.append(b)
+	for b in buildings:
+		var uid := str(b.get("uid", ""))
+		var id := str(b.get("id", ""))
+		if id in priority:
+			continue
+		if get_worker_slots(b) > 0:
+			targets.append(b)
+	for b in targets:
+		var uid := str(b.get("uid", ""))
+		var slots := get_worker_slots(b)
+		if slots <= 0:
+			continue
+		while count_assigned(uid) < slots:
+			var candidate := ""
+			for s in survivors:
+				if str(s.get("state", "")) == "sick":
+					continue
+				if str(s.get("assigned_building", "")) == "":
+					candidate = str(s.get("uid", ""))
+					break
+			if candidate.is_empty():
+				break
+			if assign_worker(candidate, uid):
+				moved += 1
+			else:
+				break
+	if moved > 0:
+		_push_log("一键派工：已安排 %d 名幸存者" % moved)
+	else:
+		_push_log("一键派工：没有可安排的空闲幸存者")
+	return moved
+
+
 func _tick_production(delta_sim: float) -> void:
 	var rates := _zero_rates()
 	var efficiency := 1.0
@@ -757,7 +871,7 @@ func _tick_production(delta_sim: float) -> void:
 		var level := int(b.get("level", 1))
 		var per := float(def.get("output_per_worker", 0.2)) + float(def.get("output_per_level", 0.05)) * float(level - 1)
 		var output_bonus := 1.0 + research_bonus("%s_output" % produces) + hearth_production_bonus(produces)
-		var amount := per * float(workers) * efficiency * output_bonus * delta_sim
+		var amount := per * float(workers) * efficiency * output_bonus * morale_production_mult() * delta_sim
 		var cap := get_storage_cap(produces)
 		var have := float(resources.get(produces, 0.0))
 		var room := maxf(0.0, cap - have)

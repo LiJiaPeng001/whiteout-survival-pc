@@ -37,6 +37,7 @@ var _battle_field: Control
 var _battle_log: Label
 var _result_label: Label
 var _idle_label: Label
+var _sweep_button: Button
 var _claim_button: Button
 
 var battle: ExplorationBattle = null
@@ -291,6 +292,10 @@ func _build_exploration_page() -> Control:
 	_start_button = _button("开始战斗", Vector2(150, 44))
 	_start_button.pressed.connect(_on_start_battle)
 	top.add_child(_start_button)
+	_sweep_button = _button("扫荡", Vector2(110, 44))
+	_sweep_button.tooltip_text = "扫荡已通关最高关，获得部分奖励，每日有次数上限"
+	_sweep_button.pressed.connect(_on_sweep)
+	top.add_child(_sweep_button)
 	_stage_info = _label("", 17, UiTheme.COLOR_TEXT_MUTED)
 	rcol.add_child(_stage_info)
 	_battle_field = Control.new()
@@ -568,6 +573,10 @@ func _refresh_stage() -> void:
 	_stage_info.text = "已通过 %d 关    敌方战力约 %d    我方编队战力 %d    通关奖励：%s" % [heroes.highest_cleared, heroes.stage_enemy_power(stage), heroes.formation_power(), " / ".join(parts)]
 	var busy := battle != null and not battle.finished
 	_start_button.disabled = busy or heroes.all_stages_cleared() or heroes.formation_count() == 0
+	var sweep_gate := heroes.can_sweep()
+	if _sweep_button != null:
+		_sweep_button.disabled = busy or not bool(sweep_gate.get("ok", false))
+		_sweep_button.text = "扫荡(%d)" % heroes.sweep_remaining()
 	for b in _slot_buttons:
 		b.disabled = busy
 
@@ -729,6 +738,23 @@ func _refresh_idle() -> void:
 		int(p.hero_xp), int(p.food), int(p.wood), int(p.tickets)]
 	_claim_button.disabled = not heroes.can_claim_idle() or (battle != null and not battle.finished)
 
+
+
+func _on_sweep() -> void:
+	if battle != null and not battle.finished:
+		return
+	var reward := GameSession.claim_sweep_rewards()
+	if reward.is_empty():
+		var gate := GameSession.heroes.can_sweep()
+		_status.text = str(gate.get("reason", "无法扫荡"))
+		return
+	var parts: PackedStringArray = ["英雄经验 %d" % int(reward.get("hero_xp", 0)), "食物 %d" % int(reward.get("food", 0))]
+	if int(reward.get("tickets", 0)) > 0:
+		parts.append("招募券 %d" % int(reward.get("tickets", 0)))
+	_status.text = "扫荡第 %d 关：%s" % [int(reward.get("stage", 0)), " / ".join(parts)]
+	_result_label.text = _status.text
+	_result_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+	_refresh()
 
 func _on_claim_idle() -> void:
 	var reward := GameSession.claim_idle_rewards()

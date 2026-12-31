@@ -7,4 +7,6 @@
 - Phase 5: research (study hall, development/economy/battle trees), chapter quests, daily quests, growth goals, early pacing. Implemented.
 - Phase 6: beginner guide, settings (volume, resolution, fullscreen, shortcut list), keyboard/mouse improvements, generated sound, save backup and error handling, macOS and Windows export. Implemented.
 
+- Phase 7: survivor morale, exploration sweep, troop promotion, frost-beacon intel missions, storehouse, auto-assign workers, battle report history. Implemented.
+
 Out of scope for now: alliance and other team gameplay, attacking other players, monetization, mid/late-game systems.

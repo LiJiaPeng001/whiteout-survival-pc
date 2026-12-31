@@ -440,5 +440,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sweep": {
+    "daily_limit": 5,
+    "reward_ratio": 0.5
+  }
 }

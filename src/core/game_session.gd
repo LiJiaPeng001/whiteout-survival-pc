@@ -16,6 +16,7 @@ var troops: TroopForce = null
 var world: MarchSystem = null
 var research: ResearchLab = null
 var quests: QuestBoard = null
+var beacon: BeaconBoard = null
 var quest_tab: String = "chapter"
 var hero_tab: String = "heroes"
 var loaded_from_save: bool = false
@@ -59,8 +60,11 @@ func start_new_game() -> void:
 	research.setup_new_game()
 	quests = QuestBoard.new()
 	quests.setup_new_game()
+	beacon = BeaconBoard.new()
+	beacon.setup_new_game()
 	_connect_phase4_logs()
 	_connect_phase5()
+	_connect_beacon()
 	tutorial = {"done": false, "step": 0}
 	loaded_from_save = false
 	active = true
@@ -105,6 +109,8 @@ func save_game() -> bool:
 		data["research"] = research.to_dict()
 	if quests != null:
 		data["quests"] = quests.to_dict()
+	if beacon != null:
+		data["beacon"] = beacon.to_dict()
 	data["tutorial"] = tutorial.duplicate(true)
 	last_save_ok = SaveManager.write_save(data)
 	return last_save_ok
@@ -136,8 +142,12 @@ func load_game() -> bool:
 	quests = QuestBoard.new()
 	var quest_data: Variant = data.get("quests", {})
 	quests.from_dict(quest_data if typeof(quest_data) == TYPE_DICTIONARY else {})
+	beacon = BeaconBoard.new()
+	var beacon_data: Variant = data.get("beacon", {})
+	beacon.from_dict(beacon_data if typeof(beacon_data) == TYPE_DICTIONARY else {})
 	_connect_phase4_logs()
 	_connect_phase5()
+	_connect_beacon()
 	var tutorial_data: Variant = data.get("tutorial", null)
 	if typeof(tutorial_data) == TYPE_DICTIONARY:
 		tutorial = {"done": bool(tutorial_data.get("done", false)), "step": int(tutorial_data.get("step", 0))}
@@ -173,6 +183,8 @@ func _on_time_advanced(_sim_seconds: float, delta_sim: float, delta_real: float 
 		research.tick(delta_sim)
 	if quests != null:
 		quests.tick()
+	if beacon != null:
+		beacon.tick(delta_sim)
 
 
 ## Advances city systems and idle rewards for time spent with the game closed.
@@ -269,6 +281,21 @@ func grant_city_reward(reward: Dictionary) -> void:
 	sim.changed.emit()
 
 
+
+func claim_sweep_rewards() -> Dictionary:
+	if heroes == null or sim == null:
+		return {}
+	var reward := heroes.sweep()
+	if reward.is_empty():
+		return {}
+	grant_city_reward(reward)
+	if beacon != null:
+		beacon.record("sweep_done")
+		beacon.record("explore_clear")
+	save_game()
+	return reward
+
+
 func claim_idle_rewards() -> Dictionary:
 	if heroes == null:
 		return {}
@@ -314,9 +341,35 @@ func _connect_phase5() -> void:
 		research.research_completed.connect(_on_research_completed)
 
 
+
+func _connect_beacon() -> void:
+	if beacon == null:
+		return
+	if not beacon.log_message.is_connected(_forward_log):
+		beacon.log_message.connect(_forward_log)
+	if not beacon.reward_granted.is_connected(_on_beacon_reward):
+		beacon.reward_granted.connect(_on_beacon_reward)
+
+
+func _on_beacon_reward(reward: Dictionary) -> void:
+	grant_city_reward(reward)
+	if heroes == null:
+		return
+	var xp := float(reward.get("hero_xp", 0))
+	if xp > 0.0:
+		heroes.hero_xp += xp
+	var tickets := int(reward.get("tickets", 0))
+	if tickets > 0:
+		heroes.tickets += tickets
+	if xp > 0.0 or tickets > 0:
+		heroes.changed.emit()
+
+
 func _on_building_finished(_building_id: String, _level: int, _was_built: bool) -> void:
 	if quests != null:
 		quests.add_counter("upgrades")
+	if beacon != null:
+		beacon.record("building_done")
 
 
 func _on_survivor_recruited() -> void:
@@ -327,21 +380,29 @@ func _on_survivor_recruited() -> void:
 func _on_troops_trained(count: int) -> void:
 	if quests != null:
 		quests.add_counter("troops_trained", count)
+	if beacon != null:
+		beacon.record("troops_trained", count)
 
 
 func _on_march_finished(kind: String, victory: bool) -> void:
-	if quests == null:
-		return
 	if kind == "beast":
 		if victory:
-			quests.add_counter("beast_wins")
+			if quests != null:
+				quests.add_counter("beast_wins")
+			if beacon != null:
+				beacon.record("beast_win")
 	else:
-		quests.add_counter("gathers")
+		if quests != null:
+			quests.add_counter("gathers")
+		if beacon != null:
+			beacon.record("gather_done")
 
 
 func _on_hero_recruited() -> void:
 	if quests != null:
 		quests.add_counter("hero_recruits")
+	if beacon != null:
+		beacon.record("hero_recruit")
 
 
 func _on_idle_claimed() -> void:
@@ -352,11 +413,15 @@ func _on_idle_claimed() -> void:
 func _on_stage_cleared(_stage: int) -> void:
 	if quests != null:
 		quests.add_counter("stages_cleared")
+	if beacon != null:
+		beacon.record("explore_clear")
 
 
 func _on_research_completed(_tech_id: String, _level: int) -> void:
 	if quests != null:
 		quests.add_counter("research_levels")
+	if beacon != null:
+		beacon.record("research_done")
 
 
 func _forward_log(text: String) -> void:

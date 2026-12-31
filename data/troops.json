@@ -1,9 +1,21 @@
 {
   "_comment": "Original troop tiers, counters and training numbers for Frosthold phase 4. Not copied from any commercial game.",
   "classes": {
-    "infantry": { "name_zh": "步兵", "barracks_id": "shield_barracks", "color": "#6f9bd1" },
-    "lancer": { "name_zh": "枪骑兵", "barracks_id": "spear_barracks", "color": "#d18f6f" },
-    "marksman": { "name_zh": "射手", "barracks_id": "bow_barracks", "color": "#8fcf8a" }
+    "infantry": {
+      "name_zh": "步兵",
+      "barracks_id": "shield_barracks",
+      "color": "#6f9bd1"
+    },
+    "lancer": {
+      "name_zh": "枪骑兵",
+      "barracks_id": "spear_barracks",
+      "color": "#d18f6f"
+    },
+    "marksman": {
+      "name_zh": "射手",
+      "barracks_id": "bow_barracks",
+      "color": "#8fcf8a"
+    }
   },
   "counters": {
     "infantry": "lancer",
@@ -56,7 +68,11 @@
   "training": {
     "max_queue": 3,
     "batch_default": 10,
-    "batch_options": [5, 10, 20]
+    "batch_options": [
+      5,
+      10,
+      20
+    ]
   },
   "infirmary": {
     "capacity_base": 30,
@@ -75,5 +91,25 @@
     "infantry_t1": 20,
     "lancer_t1": 15,
     "marksman_t1": 15
+  },
+  "promotion": {
+    "t1_to_t2": {
+      "food": 10,
+      "wood": 8,
+      "metal": 5,
+      "seconds": 4,
+      "from": "t1",
+      "to": "t2",
+      "barracks_level": 2
+    },
+    "t2_to_t3": {
+      "food": 20,
+      "wood": 16,
+      "metal": 12,
+      "seconds": 8,
+      "from": "t2",
+      "to": "t3",
+      "barracks_level": 3
+    }
   }
 }

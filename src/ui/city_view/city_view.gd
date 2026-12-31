@@ -37,6 +37,7 @@ var _research_button: Button
 var _tracker_signature := ""
 var _detail_signature := ""
 var _guide: TutorialPanel
+var _auto_assign_button: Button
 var _guide_layer: CanvasLayer
 
 
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_setup_research_button()
 	_setup_tooltips()
 	_setup_guide()
+	_setup_auto_assign()
 	_connect_sim()
 	_refresh_all()
 	if not GameSession.pending_notice.is_empty():
@@ -316,16 +318,38 @@ func _refresh_resources() -> void:
 		(_resource_labels[id] as Label).text = "%s/%s%s" % [_format_amount(amount), _format_amount(cap), rate_text]
 
 
+
+func _setup_auto_assign() -> void:
+	_auto_assign_button = Button.new()
+	_auto_assign_button.name = "AutoAssignButton"
+	_auto_assign_button.text = "一键派工"
+	_auto_assign_button.custom_minimum_size = Vector2(110, 36)
+	_auto_assign_button.tooltip_text = "把空闲幸存者派到缺人的生产建筑（优先燃料和食物）"
+	_auto_assign_button.pressed.connect(func() -> void:
+		if GameSession.sim == null:
+			return
+		GameSession.sim.auto_assign_workers()
+		GameSession.save_game()
+		_refresh_all()
+	)
+	var clock_row := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow")
+	if clock_row != null:
+		clock_row.add_child(_auto_assign_button)
+	else:
+		add_child(_auto_assign_button)
+
 func _refresh_survivor_strip() -> void:
 	var sim: CitySim = GameSession.sim
 	if sim == null:
 		return
-	survivor_label.text = "幸存者 %d/%d · 工作 %d · 空闲 %d · 生病 %d" % [
+	survivor_label.text = "幸存者 %d/%d · 工作 %d · 空闲 %d · 生病 %d · %s（产量 ×%.0f%%）" % [
 		sim.survivors.size(),
 		sim.get_beds(),
 		sim.count_survivors("working"),
 		sim.count_survivors("idle"),
 		sim.count_survivors("sick"),
+		sim.get_morale_label(),
+		sim.morale_production_mult() * 100.0,
 	]
 
 
@@ -399,6 +423,11 @@ func _populate_detail(uid: String) -> void:
 			lines.append("病床 %d · 生病 %d" % [sim.get_clinic_beds(), sim.count_survivors("sick")])
 		if uid == "kitchen":
 			lines.append("改善食物效率，降低消耗")
+			lines.append("也影响幸存者士气")
+		if uid == "storehouse":
+			lines.append("提升全部资源的仓储上限")
+			lines.append("当前额外仓储约 %.0f" % (float(DataLoader.get_building("storehouse").get("storage_bonus_base", 0)) + float(DataLoader.get_building("storehouse").get("storage_bonus_per_level", 0)) * float(maxi(0, level - 1))))
+			lines.append("士气会随温度、床位、炊房和存粮变化，影响产量")
 		if uid == "study_hall":
 			if GameSession.research != null:
 				var lab: ResearchLab = GameSession.research
