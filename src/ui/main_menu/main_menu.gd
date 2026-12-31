@@ -13,6 +13,7 @@ extends Control
 
 
 func _ready() -> void:
+	_reload_menu_background()
 	theme = UiTheme.get_theme()
 	continue_button.disabled = not SaveManager.has_save()
 	status_label.text = "已找到存档，可以继续游戏。" if SaveManager.has_save() else "还没有存档。"
@@ -66,3 +67,13 @@ func _start_new_game() -> void:
 
 func _on_quit() -> void:
 	get_tree().quit()
+
+func _reload_menu_background() -> void:
+	# Bypass stale imported cache after menu_bg.png is rebaked on disk.
+	var bg := get_node_or_null("Background") as TextureRect
+	if bg == null:
+		return
+	var tex = ResourceLoader.load("res://assets/ui/menu_bg.png", "", ResourceLoader.CACHE_MODE_IGNORE)
+	if tex != null:
+		bg.texture = tex
+

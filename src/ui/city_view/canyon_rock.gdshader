@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled, cull_disabled;
 
-uniform vec3 rock_dark : source_color = vec3(0.08, 0.11, 0.20);
-uniform vec3 rock_mid : source_color = vec3(0.16, 0.22, 0.34);
-uniform vec3 rock_light : source_color = vec3(0.28, 0.34, 0.46);
-uniform vec3 rock_cool : source_color = vec3(0.14, 0.20, 0.32);
-uniform vec3 snow_col : source_color = vec3(0.78, 0.82, 0.90);
+uniform vec3 rock_dark : source_color = vec3(0.22, 0.24, 0.30);
+uniform vec3 rock_mid : source_color = vec3(0.36, 0.38, 0.44);
+uniform vec3 rock_light : source_color = vec3(0.52, 0.54, 0.58);
+uniform vec3 rock_cool : source_color = vec3(0.30, 0.34, 0.42);
+uniform vec3 snow_col : source_color = vec3(0.88, 0.91, 0.96);
 uniform float snow_line : hint_range(0.0, 20.0) = 9.2;
 
 varying vec3 world_pos;
