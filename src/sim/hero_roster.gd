@@ -401,6 +401,9 @@ func set_slot(slot: int, hero_id: String) -> bool:
 		return false
 	if hero_id != "" and not owned.has(hero_id):
 		return false
+	if hero_id != "" and GameSession.world != null and GameSession.world.is_hero_occupied(hero_id):
+		log_message.emit("该英雄正在出征，无法编入探险队")
+		return false
 	var previous := str(formation[slot])
 	if hero_id != "":
 		var other := slot_of(hero_id)
@@ -425,15 +428,18 @@ func auto_formation() -> void:
 	var free_back: Array = BACK_SLOTS.duplicate()
 	var leftover: Array = []
 	for hid in ids:
+		var id := str(hid)
+		if GameSession.world != null and GameSession.world.is_hero_occupied(id):
+			continue
 		if free_front.is_empty() and free_back.is_empty():
 			break
-		var pref := str(get_def(str(hid)).get("preferred_row", "front"))
+		var pref := str(get_def(id).get("preferred_row", "front"))
 		if pref == "front" and not free_front.is_empty():
-			formation[free_front.pop_front()] = str(hid)
+			formation[free_front.pop_front()] = id
 		elif pref == "back" and not free_back.is_empty():
-			formation[free_back.pop_front()] = str(hid)
+			formation[free_back.pop_front()] = id
 		else:
-			leftover.append(str(hid))
+			leftover.append(id)
 	for hid in leftover:
 		if not free_front.is_empty():
 			formation[free_front.pop_front()] = str(hid)
@@ -513,6 +519,11 @@ func stage_reward(stage: int) -> Dictionary:
 func create_battle() -> ExplorationBattle:
 	if all_stages_cleared() or formation_count() == 0:
 		return null
+	for hid in formation:
+		var id := str(hid)
+		if id != "" and GameSession.world != null and GameSession.world.is_hero_occupied(id):
+			log_message.emit("有英雄正在出征，无法开始探险")
+			return null
 	var allies: Array = []
 	for slot in SLOT_COUNT:
 		var hid := str(formation[slot])
@@ -560,20 +571,16 @@ func apply_battle_result(stage: int, victory: bool) -> Dictionary:
 
 # ---------------------------------------------------------------- idle rewards
 
-func tick(delta_sim: float) -> void:
-	if delta_sim <= 0.0 or highest_cleared <= 0:
-		return
-	var before := idle_seconds
-	idle_seconds = minf(idle_cap(), idle_seconds + delta_sim)
-	if not is_equal_approx(before, idle_seconds):
-		changed.emit()
+func tick(_delta_sim: float) -> void:
+	# Idle rewards are advanced from GameSession with real elapsed time.
+	pass
 
 
-## Adds real time spent with the game closed.
+## Adds real elapsed seconds to the idle timer (offline, paused, or running at any speed).
 func add_offline_seconds(seconds: float) -> void:
-	if seconds <= 0.0 or highest_cleared <= 0:
+	if highest_cleared <= 0:
 		return
-	idle_seconds = minf(idle_cap(), idle_seconds + seconds)
+	idle_seconds = minf(idle_cap(), maxf(0.0, idle_seconds) + maxf(0.0, seconds))
 
 
 func _idle(key: String, fallback: float) -> float:

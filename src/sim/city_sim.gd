@@ -230,7 +230,8 @@ func get_weather_label() -> String:
 
 
 func get_temperature_label() -> String:
-	return "%.0f°" % temperature
+	# temperature is heat surplus (output - demand), not air degrees.
+	return "%+.0f" % temperature
 
 
 func get_upgrade_cost(building_uid: String) -> Dictionary:
@@ -472,6 +473,17 @@ func get_effective_upgrade_seconds(building_uid: String) -> float:
 	return get_upgrade_seconds(building_uid) / (1.0 + research_bonus("build_speed"))
 
 
+## Real remaining build time after the current construction-speed bonus.
+func get_upgrade_remaining_seconds(building_uid: String) -> float:
+	var b := get_building(building_uid)
+	if b.is_empty():
+		return 0.0
+	var remaining := float(b.get("upgrade_remaining", 0.0))
+	if remaining <= 0.0:
+		return 0.0
+	return remaining / (1.0 + research_bonus("build_speed"))
+
+
 func _make_building(id: String, level: int, built: bool) -> Dictionary:
 	return {
 		"uid": id,
@@ -677,19 +689,24 @@ func _tick_survivors(delta_sim: float) -> void:
 		var cdef := DataLoader.get_building("infirmary_hut")
 		var level := int(clinic.get("level", 1))
 		heal_rate = float(cdef.get("heal_per_second_base", 0.04)) + float(cdef.get("heal_per_second_per_level", 0.015)) * float(level - 1)
-	var sick_occupying := 0
-	for s in survivors:
-		if str(s.get("state", "")) == "sick":
-			sick_occupying += 1
+	var sick_indices: Array[int] = []
+	for i in survivors.size():
+		if str(survivors[i].get("state", "")) == "sick":
+			sick_indices.append(i)
+	var clinic_built := not clinic.is_empty() and bool(clinic.get("built", false))
 	for i in survivors.size():
 		var s: Dictionary = survivors[i]
 		if str(s.get("state", "")) == "sick":
-			var in_clinic := sick_occupying <= clinic_beds
+			var bed_index := sick_indices.find(i)
+			var has_bed := clinic_built and clinic_beds > 0 and bed_index >= 0 and bed_index < clinic_beds
 			var progress := float(s.get("sick_progress", 1.0))
-			var rate := heal_rate if in_clinic or clinic_beds == 0 else heal_rate * 0.25
-			# Without any clinic, slow natural recovery still exists.
-			if clinic_beds == 0:
+			var rate: float
+			if not clinic_built:
 				rate = float(_survivor_cfg.get("natural_recover_without_clinic", 0.01))
+			elif has_bed:
+				rate = heal_rate
+			else:
+				rate = heal_rate * 0.25
 			progress = maxf(0.0, progress - rate * delta_sim)
 			if progress <= 0.0:
 				s["sick_progress"] = 0.0
@@ -712,7 +729,6 @@ func _tick_survivors(delta_sim: float) -> void:
 				s["state"] = "sick"
 				s["assigned_building"] = ""
 				_push_log("%s 生病了" % str(s.get("name", "")))
-				sick_occupying += 1
 			else:
 				s["sick_progress"] = progress
 			survivors[i] = s

@@ -509,13 +509,16 @@ func _on_recruit() -> void:
 
 func _refresh_formation() -> void:
 	var heroes := GameSession.heroes
+	var world: MarchSystem = GameSession.world
 	for slot in HeroRoster.SLOT_COUNT:
 		var hid := str(heroes.formation[slot])
 		var b := _slot_buttons[slot]
 		if hid == "":
 			b.text = "空位"
 		else:
-			b.text = "%s\n%s Lv%d" % [heroes.hero_name(hid), heroes.class_name_zh(str(heroes.get_def(hid).get("troop_class", ""))), heroes.get_level(hid)]
+			var occ := world != null and world.is_hero_occupied(hid)
+			var suffix := " · 出征中" if occ else ""
+			b.text = "%s\n%s Lv%d%s" % [heroes.hero_name(hid), heroes.class_name_zh(str(heroes.get_def(hid).get("troop_class", ""))), heroes.get_level(hid), suffix]
 		b.modulate = Color(1.0, 0.88, 0.55) if slot == selected_slot else Color.WHITE
 	for c in _pick_box.get_children():
 		c.queue_free()
@@ -523,9 +526,16 @@ func _refresh_formation() -> void:
 		var hid := str(hid_v)
 		var b := _button("", Vector2(110, 64))
 		var placed := heroes.slot_of(hid) >= 0
-		b.text = "%s\n%s" % [heroes.hero_name(hid), "已上阵" if placed else "未上阵"]
-		b.modulate = Color(0.75, 0.85, 1.0) if placed else Color.WHITE
-		b.pressed.connect(_on_pick_hero.bind(hid))
+		var occupied := world != null and world.is_hero_occupied(hid)
+		var mark := "出征中" if occupied else ("已上阵" if placed else "未上阵")
+		b.text = "%s\n%s" % [heroes.hero_name(hid), mark]
+		if occupied:
+			b.modulate = Color(0.55, 0.55, 0.6)
+			b.disabled = true
+		else:
+			b.modulate = Color(0.75, 0.85, 1.0) if placed else Color.WHITE
+			b.disabled = false
+			b.pressed.connect(_on_pick_hero.bind(hid))
 		_pick_box.add_child(b)
 
 

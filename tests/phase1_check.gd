@@ -129,6 +129,11 @@ func _run_fresh() -> void:
 
 func _run_reload() -> void:
 	expect(SaveManager.has_save(), "save from previous run exists")
+	# Stamp saved_at to now so this relaunch checks pure restore; offline catch-up is covered in phase 5.
+	var raw := SaveManager.read_save()
+	expect(not raw.is_empty(), "reload can read save payload")
+	raw["saved_at_unix"] = int(Time.get_unix_time_from_system())
+	expect(SaveManager.write_save(raw), "refresh saved_at before relaunch continue")
 	var menu: Node = load("res://scenes/main_menu.tscn").instantiate()
 	add_child(menu)
 	await _frames(2)

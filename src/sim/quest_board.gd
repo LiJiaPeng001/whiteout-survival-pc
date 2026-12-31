@@ -177,6 +177,14 @@ func progress_of(q: Dictionary, daily: bool = false) -> int:
 			return n
 		"survivor_count":
 			return city.survivors.size() if city != null else 0
+		"building_workers":
+			if city == null:
+				return 0
+			var building_id := str(q.get("building", ""))
+			var b := city.get_building(building_id)
+			if b.is_empty() or not bool(b.get("built", false)):
+				return 0
+			return city.count_assigned(str(b.get("uid", building_id)))
 		"exploration_stage":
 			return session.heroes.highest_cleared if session.heroes != null else 0
 		"owned_heroes":
@@ -199,7 +207,19 @@ func progress_of(q: Dictionary, daily: bool = false) -> int:
 
 
 func is_complete(q: Dictionary, daily: bool = false) -> bool:
+	if not _requirements_met(q):
+		return false
 	return progress_of(q, daily) >= int(q.get("target", 1))
+
+
+func _requirements_met(q: Dictionary) -> bool:
+	var req: Variant = q.get("require_building_level", {})
+	if typeof(req) == TYPE_DICTIONARY and not (req as Dictionary).is_empty():
+		var building_id := str(req.get("building", ""))
+		var need := int(req.get("level", 1))
+		if _building_level(GameSession.sim, building_id) < need:
+			return false
+	return true
 
 
 func chapter_quest_claimed(quest_id: String) -> bool:
@@ -268,7 +288,10 @@ func claim_chapter_reward() -> bool:
 	var ch := current_chapter()
 	if ch.is_empty() or not chapter_all_claimed():
 		return false
-	chapter_reward_claimed[str(ch.get("id", ""))] = true
+	var chapter_id := str(ch.get("id", ""))
+	if bool(chapter_reward_claimed.get(chapter_id, false)):
+		return false
+	chapter_reward_claimed[chapter_id] = true
 	_grant(ch.get("reward", {}))
 	log_message.emit("%s 完成，章节奖励：%s" % [str(ch.get("title_zh", "")), reward_text(ch.get("reward", {}))])
 	chapter_index += 1

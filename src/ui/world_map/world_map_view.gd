@@ -72,9 +72,11 @@ func _rebuild_nodes() -> void:
 			continue
 		var kind := str(node.get("kind", ""))
 		var tag := "采集" if kind == "resource" else "野怪"
-		var text := "[%s] %s %d级" % [tag, str(node.get("name_zh", "")), int(node.get("level", 1))]
+		var nid := str(node.get("id", ""))
+		var status := GameSession.world.node_status_text(nid)
+		var text := "[%s] %s %d级 · %s" % [tag, str(node.get("name_zh", "")), int(node.get("level", 1)), status]
 		node_list.add_item(text)
-		node_list.set_item_metadata(node_list.item_count - 1, str(node.get("id", "")))
+		node_list.set_item_metadata(node_list.item_count - 1, nid)
 
 
 func _rebuild_troop_alloc() -> void:
@@ -128,8 +130,14 @@ func _rebuild_heroes() -> void:
 		var idx := 1
 		for hid in heroes.owned_ids():
 			var id := str(hid)
-			opt.add_item("%s·%s" % [heroes.hero_name(id), heroes.class_name_zh(str(heroes.get_def(id).get("troop_class", "")))], idx)
+			var occupied := world.is_hero_occupied(id)
+			var label := "%s·%s" % [heroes.hero_name(id), heroes.class_name_zh(str(heroes.get_def(id).get("troop_class", "")))]
+			if occupied:
+				label += "（出征中）"
+			opt.add_item(label, idx)
 			opt.set_item_metadata(idx, id)
+			# Keep the currently assigned slot selectable; block picking an occupied hero into another slot.
+			opt.set_item_disabled(idx, occupied and str(world.formation[i]) != id)
 			if str(world.formation[i]) == id:
 				selected = idx
 			idx += 1
@@ -159,11 +167,17 @@ func _update_detail() -> void:
 		detail_label.text = "未知目标"
 		return
 	var kind := str(node.get("kind", ""))
+	var status := world.node_status_text(_selected_node)
 	if kind == "resource":
-		detail_label.text = "%s\n资源：%s · 储量 %d\n距离约 %.1f" % [
+		detail_label.text = "%s
+资源：%s · 当前 %d / 满载 %d
+状态：%s
+距离约 %.1f" % [
 			str(node.get("name_zh", "")),
 			_resource_name(str(node.get("resource", ""))),
+			world.get_node_remaining(_selected_node),
 			int(node.get("load", 0)),
+			status,
 			_distance(node),
 		]
 	else:
@@ -171,10 +185,14 @@ func _update_detail() -> void:
 		var parts: PackedStringArray = []
 		for key in enemy:
 			parts.append("%s×%d" % [_troop_name(str(key)), int(enemy[key])])
-		detail_label.text = "%s %d级\n敌军：%s\n距离约 %.1f" % [
+		detail_label.text = "%s %d级
+敌军：%s
+状态：%s
+距离约 %.1f" % [
 			str(node.get("name_zh", "")),
 			int(node.get("level", 1)),
 			"、".join(parts) if not parts.is_empty() else "无",
+			status,
 			_distance(node),
 		]
 

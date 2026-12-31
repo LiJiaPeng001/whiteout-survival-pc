@@ -133,6 +133,42 @@ func _run() -> void:
 	var sick_after := sim.count_survivors("sick")
 	expect(sick_after < sick_before_heal or sick_before_heal == 0, "clinic recovers sick (%d -> %d)" % [sick_before_heal, sick_after])
 
+
+	# Clinic beds are allocated to individual sick survivors.
+	var beds_now := sim.get_clinic_beds()
+	expect(beds_now >= 1, "clinic has beds")
+	var sick_target := beds_now + 2
+	for i in sim.survivors.size():
+		var s: Dictionary = sim.survivors[i]
+		if i < sick_target:
+			s["state"] = "sick"
+			s["sick_progress"] = 1.0
+			s["assigned_building"] = ""
+		sim.survivors[i] = s
+	var sick_n := sim.count_survivors("sick")
+	expect(sick_n > beds_now, "more sick than clinic beds (%d > %d)" % [sick_n, beds_now])
+	# Short tick so nobody fully recovers yet.
+	for i in 3:
+		GameClock.advance(1.0)
+	var bed_prog := -1.0
+	var overflow_prog := -1.0
+	var idx_sick := 0
+	for s3 in sim.survivors:
+		if str(s3.get("state", "")) != "sick":
+			continue
+		var prog := float(s3.get("sick_progress", 1.0))
+		if idx_sick == 0:
+			bed_prog = prog
+		if idx_sick == beds_now:
+			overflow_prog = prog
+		idx_sick += 1
+	expect(bed_prog >= 0.0 and overflow_prog >= 0.0, "still have bedded and overflow sick")
+	expect(bed_prog < overflow_prog, "bedded sick progress lower (faster heal) than overflow %s vs %s" % [str(bed_prog), str(overflow_prog)])
+
+	var temp_label := sim.get_temperature_label()
+	expect(not ("°" in temp_label), "heat surplus label has no degree sign")
+	expect(temp_label.length() > 0, "heat surplus label non-empty")
+
 	# Recruit.
 	var beds := sim.get_beds()
 	while sim.survivors.size() < beds:

@@ -154,6 +154,90 @@ func _run() -> void:
 		await _frames(1)
 	expect(GameSession.troops.total_wounded() < w0, "infirmary heals wounded over time")
 
+
+	# Resource node depletes and cannot be farmed forever.
+	expect(not GameSession.world.is_node_targetable("grove_a"), "grove depleted after gather")
+	expect(GameSession.world.get_node_remaining("grove_a") == 0, "grove remaining is 0")
+	GameClock.set_paused(false)
+	GameClock.set_speed(1.0)
+	GameSession.world.map_cfg["march"]["resource_respawn_seconds"] = 5.0
+	GameSession.world._begin_respawn("grove_a", "resource")
+	expect(float(GameSession.world.get_node_state("grove_a").get("respawn_remaining", 0.0)) <= 5.0 + 0.1, "respawn timer uses config")
+	for i in 6:
+		GameClock.advance(1.0)
+		await _frames(1)
+	expect(GameSession.world.is_node_targetable("grove_a"), "grove respawns after timer")
+	expect(GameSession.world.get_node_remaining("grove_a") == int(GameSession.world.get_node("grove_a").get("load", 0)), "grove stock restored")
+
+	# Two marches split remaining stock instead of both taking a full load.
+	_set_level("march_hall", 3)
+	GameSession.world.map_cfg["march"]["resource_respawn_seconds"] = 9999.0
+	var ore_state: Dictionary = GameSession.world.get_node_state("ore_a")
+	ore_state["remaining"] = 50
+	ore_state["respawn_remaining"] = 0.0
+	GameSession.world.node_runtime["ore_a"] = ore_state
+	for key2 in ["infantry_t1", "lancer_t1"]:
+		var idx2 := str(key2).rfind("_t")
+		GameSession.troops._set_count(GameSession.troops.ready, str(key2).substr(0, idx2), str(key2).substr(idx2 + 1), 40)
+	var metal_before_split := float(sim.resources.get("metal", 0.0))
+	var split_comp := {"infantry_t1": 5}
+	expect(GameSession.world.start_march("ore_a", split_comp, GameSession.heroes, GameSession.troops, _level("march_hall")), "split march 1")
+	GameSession.world.clear_formation()
+	expect(GameSession.world.start_march("ore_a", split_comp, GameSession.heroes, GameSession.troops, _level("march_hall")), "split march 2")
+	expect(GameSession.world.active_march_count() == 2, "two marches outbound to same node")
+	for i in 160:
+		GameClock.advance(1.0)
+		await _frames(1)
+		if GameSession.world.active_march_count() == 0:
+			break
+	expect(GameSession.world.active_march_count() == 0, "split marches finished")
+	var metal_gained := float(sim.resources.get("metal", 0.0)) - metal_before_split
+	expect(metal_gained <= 50.0 + 0.1, "split marches cannot over-harvest stock, gained %f" % metal_gained)
+	expect(metal_gained >= 49.0, "split marches collect the remaining stock, gained %f" % metal_gained)
+	expect(GameSession.world.get_node_remaining("ore_a") == 0, "ore node emptied by split marches")
+
+	# Occupied expedition heroes cannot be reused until return.
+	GameSession.world.auto_formation(GameSession.heroes)
+	var hero_a := str(GameSession.world.formation[0])
+	expect(not hero_a.is_empty(), "formation has a hero")
+	for key3 in ["infantry_t1"]:
+		GameSession.troops._set_count(GameSession.troops.ready, "infantry", "t1", 30)
+	# Ensure coal node is available.
+	var coal_state: Dictionary = GameSession.world.get_node_state("coal_a")
+	coal_state["remaining"] = int(GameSession.world.get_node("coal_a").get("load", 90))
+	coal_state["respawn_remaining"] = 0.0
+	GameSession.world.node_runtime["coal_a"] = coal_state
+	expect(GameSession.world.start_march("coal_a", {"infantry_t1": 5}, GameSession.heroes, GameSession.troops, _level("march_hall")), "occupy march started")
+	expect(GameSession.world.is_hero_occupied(hero_a), "hero marked occupied while marching")
+	expect(not bool(GameSession.world.can_start_march("ore_a", {"infantry_t1": 5}, _level("march_hall"), GameSession.troops).get("ok", false)), "cannot start another march with occupied formation hero")
+	expect(not GameSession.heroes.set_slot(0, hero_a), "occupied hero blocked from exploration formation")
+	# Snapshot bonuses: clear live formation mid-march; gather should still finish using stored bonuses.
+	var bonuses_locked: Dictionary = GameSession.world.marches[0].get("bonuses", {})
+	expect(not bonuses_locked.is_empty(), "march stores departure bonuses")
+	GameSession.world.clear_formation()
+	for i in 120:
+		GameClock.advance(1.0)
+		await _frames(1)
+		if GameSession.world.active_march_count() == 0:
+			break
+	expect(GameSession.world.active_march_count() == 0, "occupy march returned")
+	expect(not GameSession.world.is_hero_occupied(hero_a), "hero freed after return")
+
+	# Beast victory depletes the node until respawn.
+	if GameSession.world.is_node_targetable("beast_wolf"):
+		for key4 in beast_comp:
+			var idx4 := str(key4).rfind("_t")
+			GameSession.troops._set_count(GameSession.troops.ready, str(key4).substr(0, idx4), str(key4).substr(idx4 + 1), int(beast_comp[key4]))
+		GameSession.world.auto_formation(GameSession.heroes)
+		expect(GameSession.world.start_march("beast_wolf", beast_comp, GameSession.heroes, GameSession.troops, _level("march_hall")), "beast deplete march")
+		for i in 100:
+			GameClock.advance(1.0)
+			await _frames(1)
+			if GameSession.world.active_march_count() == 0:
+				break
+	expect(not GameSession.world.is_node_targetable("beast_wolf") or float(GameSession.world.get_node_state("beast_wolf").get("respawn_remaining", 0.0)) > 0.0 or not bool(GameSession.world.get_node_state("beast_wolf").get("available", true)), "beast unavailable after victory path")
+
+
 	# Save / load keeps troops and world.
 	expect(GameSession.save_game(), "save phase4 state")
 	var saved_ready := GameSession.troops.total_ready()
@@ -175,6 +259,18 @@ func _run() -> void:
 	expect(get_tree().current_scene != null and get_tree().current_scene.name == "WorldMapView", "world map scene opens")
 	GameSession.return_to_city()
 	await _frames(3)
+
+
+
+func _set_level(building_id: String, level: int) -> void:
+	var sim: CitySim = GameSession.sim
+	var b := sim.get_building(building_id)
+	if b.is_empty():
+		return
+	b["built"] = true
+	b["level"] = level
+	b["upgrade_remaining"] = 0.0
+	sim._replace_building(b)
 
 
 func _level(building_id: String) -> int:

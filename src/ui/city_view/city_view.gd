@@ -233,7 +233,7 @@ func _compute_detail_signature(uid: String) -> String:
 	var b := sim.get_building(uid)
 	parts.append(str(b.get("level", 0)))
 	parts.append(str(b.get("built", false)))
-	parts.append("%.0f" % float(b.get("upgrade_remaining", 0.0)))
+	parts.append("%.0f" % sim.get_upgrade_remaining_seconds(uid))
 	var gate := sim.can_upgrade(uid)
 	parts.append(str(gate.get("ok", false)))
 	parts.append(str(gate.get("reason", "")))
@@ -277,7 +277,7 @@ func _refresh_clock() -> void:
 	if sim == null:
 		return
 	weather_label.text = sim.get_weather_label()
-	temp_label.text = "温度 %s" % sim.get_temperature_label()
+	temp_label.text = "热量盈余 %s" % sim.get_temperature_label()
 	var cold := sim.temperature < -2.0
 	temp_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if cold else Color(0.75, 0.88, 1.0))
 
@@ -409,7 +409,7 @@ func _populate_detail(uid: String) -> void:
 	if not built and uid == "study_hall":
 		lines.append("研习所用于研究发展、经济、战斗三类科技。")
 	if float(b.get("upgrade_remaining", 0.0)) > 0.0:
-		lines.append("建造剩余 %.0f 秒" % float(b.get("upgrade_remaining", 0.0)))
+		lines.append("建造剩余 %.0f 秒" % sim.get_upgrade_remaining_seconds(uid))
 	else:
 		var cost := sim.get_upgrade_cost(uid)
 		if cost.is_empty():

@@ -4,7 +4,7 @@ extends Node
 ## All gameplay systems read simulation time from here instead of using
 ## real time directly, so pause and speed controls affect everything.
 
-signal time_advanced(sim_seconds: float, delta_sim: float)
+signal time_advanced(sim_seconds: float, delta_sim: float, delta_real: float)
 signal pause_changed(paused: bool)
 signal speed_changed(speed: float)
 signal day_changed(day: int)
@@ -34,7 +34,7 @@ func advance(delta: float) -> void:
 		return
 	var delta_sim := delta * speed
 	sim_seconds += delta_sim
-	time_advanced.emit(sim_seconds, delta_sim)
+	time_advanced.emit(sim_seconds, delta_sim, delta)
 	var day := get_day()
 	if day != _last_day:
 		_last_day = day

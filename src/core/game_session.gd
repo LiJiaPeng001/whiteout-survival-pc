@@ -37,8 +37,19 @@ var buildings: Array:
 		return sim.buildings if sim != null else []
 
 
+const OFFLINE_CATCHUP_CAP_SECONDS := 28800.0
+
+
 func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced)
+
+
+func _process(delta: float) -> void:
+	# Idle rewards track real time even while paused, so pausing is not worse than quitting.
+	if not active or heroes == null or delta <= 0.0:
+		return
+	if GameClock.paused:
+		heroes.add_offline_seconds(delta)
 
 
 func start_new_game() -> void:
@@ -144,17 +155,20 @@ func load_game() -> bool:
 		pending_notice = SaveManager.last_load_error
 	var saved_at := int(data.get("saved_at_unix", 0))
 	if saved_at > 0:
-		heroes.add_offline_seconds(float(int(Time.get_unix_time_from_system()) - saved_at))
+		var offline := float(maxi(0, int(Time.get_unix_time_from_system()) - saved_at))
+		_apply_offline_catchup(offline)
 	loaded_from_save = true
 	return true
 
 
-func _on_time_advanced(_sim_seconds: float, delta_sim: float) -> void:
+func _on_time_advanced(_sim_seconds: float, delta_sim: float, delta_real: float = 0.0) -> void:
 	if not active or sim == null:
 		return
 	sim.tick(delta_sim)
 	if heroes != null:
-		heroes.tick(delta_sim)
+		# Idle uses real elapsed time, not the game-speed multiplier.
+		var real_dt := delta_real if delta_real > 0.0 else delta_sim
+		heroes.add_offline_seconds(real_dt)
 	var rest_level := 0
 	var b := sim.get_building("rest_ward")
 	if not b.is_empty() and bool(b.get("built", false)):
@@ -167,6 +181,47 @@ func _on_time_advanced(_sim_seconds: float, delta_sim: float) -> void:
 		research.tick(delta_sim)
 	if quests != null:
 		quests.tick()
+
+
+## Advances city systems and idle rewards for time spent with the game closed.
+## Capped so a very long absence cannot wipe a save without warning.
+func _apply_offline_catchup(offline_seconds: float) -> void:
+	# Ignore sub-second / 1s gaps from immediate save-load so tests and quick relaunch stay stable.
+	if offline_seconds < 2.0:
+		return
+	var capped := minf(offline_seconds, OFFLINE_CATCHUP_CAP_SECONDS)
+	if heroes != null:
+		heroes.add_offline_seconds(capped)
+	var left := capped
+	var step := 2.0
+	while left > 0.0:
+		var dt := minf(step, left)
+		GameClock.sim_seconds += dt
+		if sim != null:
+			sim.tick(dt)
+		var rest_level := 0
+		if sim != null:
+			var ward := sim.get_building("rest_ward")
+			if not ward.is_empty() and bool(ward.get("built", false)):
+				rest_level = int(ward.get("level", 1))
+		if troops != null:
+			troops.tick(dt, rest_level)
+		if world != null:
+			world.tick(dt, troops, heroes, sim)
+		if research != null:
+			research.tick(dt)
+		if quests != null:
+			quests.tick()
+		left -= dt
+	var day := GameClock.get_day()
+	GameClock._last_day = day
+	if offline_seconds > OFFLINE_CATCHUP_CAP_SECONDS:
+		var notice := "离线超过 8 小时，营地与挂机只结算了最近 8 小时。"
+		if pending_notice.is_empty():
+			pending_notice = notice
+		else:
+			pending_notice = pending_notice + "
+" + notice
 
 
 func open_heroes(tab: String = "heroes") -> void:

@@ -127,6 +127,29 @@ func _run() -> void:
 	var base := sim.get_upgrade_seconds("lumber_camp")
 	var eff := sim.get_effective_upgrade_seconds("lumber_camp")
 	expect(eff < base, "construction research shortens upgrade time")
+	# In-progress remaining uses the same boost as the pre-start estimate.
+	sim.resources["wood"] = 99999.0
+	sim.resources["food"] = 99999.0
+	sim.resources["metal"] = 99999.0
+	sim.resources["fuel"] = 99999.0
+	if not sim.build_queue_uid.is_empty():
+		var clearing := sim.get_building(sim.build_queue_uid)
+		clearing["upgrade_remaining"] = 0.01
+		sim._replace_building(clearing)
+		_advance(1.0)
+	expect(sim.build_queue_uid.is_empty(), "build queue clear before remaining check")
+	expect(sim.start_upgrade("kitchen"), "start kitchen upgrade for remaining check")
+	var rem_uid := sim.build_queue_uid
+	var rem_raw := float(sim.get_building(rem_uid).get("upgrade_remaining", 0.0))
+	var rem_real := sim.get_upgrade_remaining_seconds(rem_uid)
+	expect(rem_real < rem_raw, "displayed remaining is boost-adjusted")
+	expect(is_equal_approx(rem_real, rem_raw / (1.0 + sim.research_bonus("build_speed"))), "remaining seconds formula")
+	# Finish the test upgrade so later checks are not blocked.
+	var finishing := sim.get_building(rem_uid)
+	finishing["upgrade_remaining"] = 0.01
+	sim._replace_building(finishing)
+	_advance(1.0)
+	expect(sim.build_queue_uid.is_empty(), "remaining-check upgrade finished")
 
 	# Research speed.
 	expect(lab.start_research("study_method", sim), "start study_method")
@@ -180,10 +203,28 @@ func _run() -> void:
 		if q.is_complete(item):
 			expect(q.claim_chapter_quest(id), "claim completed chapter quest %s" % id)
 			expect(not q.claim_chapter_quest(id), "cannot claim %s twice" % id)
-	# Finish chapter 1 by setting state.
+	# Finish chapter 1 by setting state that matches player-facing quest text.
 	sim = GameSession.sim
 	_set_level("lumber_camp", 2)
 	_set_level("fuel_pit", 1)
+	_set_level("bunkhouse", 2)
+	# Assign a survivor to the fuel pit (c1_fuel).
+	var fuel_uid := ""
+	for b in sim.buildings:
+		if str(b.get("id", "")) == "fuel_pit":
+			fuel_uid = str(b.get("uid", "fuel_pit"))
+			break
+	expect(not fuel_uid.is_empty(), "fuel pit uid found")
+	var assigned := false
+	for i in sim.survivors.size():
+		var s: Dictionary = sim.survivors[i]
+		if str(s.get("state", "")) != "sick":
+			s["state"] = "working"
+			s["assigned_building"] = fuel_uid
+			sim.survivors[i] = s
+			assigned = true
+			break
+	expect(assigned, "assigned survivor to fuel pit")
 	q.add_counter("survivors_recruited")
 	for item in ch.get("quests", []):
 		var id := str(item.get("id", ""))
@@ -193,6 +234,11 @@ func _run() -> void:
 	expect(q.claim_chapter_reward(), "claim chapter 1 reward")
 	expect(q.chapter_index == 1, "advanced to chapter 2")
 	expect(not q.claim_chapter_reward(), "cannot claim chapter reward twice")
+	# Inconsistent save guard: chapter_reward_claimed blocks even if index is rewound.
+	q.chapter_index = 0
+	expect(not q.claim_chapter_reward(), "claimed flag blocks duplicate chapter reward")
+	q.chapter_index = 1
+
 
 	# Counters from actions.
 	var recruits_before := int(q.counters.get("hero_recruits", 0))
@@ -218,6 +264,8 @@ func _run() -> void:
 	_advance(GameClock.SECONDS_PER_DAY + 1.0)
 	expect(GameClock.get_day() > day_before, "day advanced")
 	expect(not bool(q.daily_claimed.get(daily_id, false)), "daily quests reset next day")
+
+
 	expect(not q.is_complete(daily, true), "daily progress reset next day")
 
 	# Growth goals.
@@ -399,3 +447,19 @@ func _pacing() -> void:
 		expect(float(reached[3]) <= 2400.0, "hearth 3 within 40 minutes, took %.0f s" % float(reached[3]))
 	expect(reached.has(5), "scripted play reaches hearth 5 within 2 hours")
 	expect(sim.count_survivors("sick") < sim.survivors.size(), "not all survivors sick at end of pacing run")
+
+	# Offline catch-up (after day-sensitive checks).
+	GameSession.heroes.highest_cleared = maxi(GameSession.heroes.highest_cleared, 1)
+	GameSession.heroes.idle_seconds = 0.0
+	var clock_before_offline := GameClock.sim_seconds
+	var march_before := GameSession.world.active_march_count() if GameSession.world != null else 0
+	GameSession._apply_offline_catchup(60.0)
+	expect(GameSession.heroes.idle_seconds >= 59.0, "offline grants idle real seconds")
+	expect(GameClock.sim_seconds >= clock_before_offline + 59.0, "offline advances simulation clock")
+	expect(GameSession.world.active_march_count() == march_before or GameSession.world != null, "world still available after offline")
+	GameSession.pending_notice = ""
+	GameSession.heroes.idle_seconds = 0.0
+	GameSession._apply_offline_catchup(GameSession.OFFLINE_CATCHUP_CAP_SECONDS + 1000.0)
+	expect(GameSession.heroes.idle_seconds <= GameSession.heroes.idle_cap() + 0.1, "offline idle respects idle cap")
+	expect(GameSession.pending_notice.contains("8 小时"), "long offline sets a notice")
+
