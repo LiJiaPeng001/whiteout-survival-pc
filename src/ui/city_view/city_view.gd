@@ -279,30 +279,50 @@ func _refresh_all() -> void:
 
 
 func _layout_top_bar() -> void:
-	# Keep the day and clock readable. The clock row was overcrowded, so the
-	# left edge clipped "第" and the time was covered by the following labels.
+	# Keep day/time readable by moving action buttons onto their own row.
+	# ResourceBar stays resource-only so counts and storage stay trustworthy.
 	day_label.custom_minimum_size = Vector2(210, 0)
 	day_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	day_label.clip_text = false
+	var top_bar := get_node_or_null("TopBar") as Control
+	var top_column := get_node_or_null("TopBar/TopMargin/TopColumn") as VBoxContainer
 	var clock_row := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow") as HBoxContainer
-	if clock_row == null:
+	if top_column == null or clock_row == null:
 		return
+	if top_bar != null:
+		top_bar.offset_bottom = 150.0
+	var action_row := top_column.get_node_or_null("ActionRow") as HBoxContainer
+	if action_row == null:
+		action_row = HBoxContainer.new()
+		action_row.name = "ActionRow"
+		action_row.add_theme_constant_override("separation", 10)
+		top_column.add_child(action_row)
+		# Place actions between the clock row and the resource strip.
+		top_column.move_child(action_row, clock_row.get_index() + 1)
 	var move_names := [
 		"Open_heroes", "Open_recruit", "Open_exploration", "Open_troops",
 		"Open_world", "Open_research", "Open_quests",
 		"GuideButton", "SettingsButton", "AttendanceButton", "AutoAssignButton",
 	]
-	var host := resource_bar
-	var spacer := Control.new()
-	spacer.name = "TopActionSpacer"
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host.add_child(spacer)
+	var spacer := action_row.get_node_or_null("ActionSpacer") as Control
+	if spacer == null:
+		spacer = Control.new()
+		spacer.name = "ActionSpacer"
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(spacer)
 	for child_name in move_names:
 		var node := clock_row.get_node_or_null(child_name)
 		if node == null:
+			node = action_row.get_node_or_null(child_name)
+		if node == null:
 			continue
-		clock_row.remove_child(node)
-		host.add_child(node)
+		if node.get_parent() != action_row:
+			node.get_parent().remove_child(node)
+			action_row.add_child(node)
+	# Keep the spacer first so actions sit on the right.
+	action_row.move_child(spacer, 0)
+	if _quest_tracker != null:
+		_quest_tracker.offset_top = 166.0
 
 
 func _refresh_clock() -> void:
@@ -434,6 +454,11 @@ func _on_building_selected(uid: String) -> void:
 	_selected_uid = uid
 	_detail_signature = ""
 	var already_open := _detail_open and detail_panel.visible
+	# Park the panel off-screen before showing it so the slide-in does not flash.
+	if not already_open:
+		detail_panel.modulate.a = 0.0
+		detail_panel.offset_left = 24.0
+		detail_panel.offset_right = 364.0
 	detail_panel.visible = true
 	_detail_open = true
 	_sync_map_margins()
@@ -463,7 +488,6 @@ func _animate_detail(opening: bool) -> void:
 	var hidden_left := 24.0
 	var hidden_right := 364.0
 	_detail_tween = create_tween()
-	_detail_tween.set_parallel(true)
 	_detail_tween.set_trans(Tween.TRANS_CUBIC)
 	_detail_tween.set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN)
 	if opening:
@@ -471,21 +495,27 @@ func _animate_detail(opening: bool) -> void:
 		detail_panel.modulate.a = 0.0
 		detail_panel.offset_left = hidden_left
 		detail_panel.offset_right = hidden_right
+		_detail_tween.set_parallel(true)
 		_detail_tween.tween_property(detail_panel, "modulate:a", 1.0, 0.22)
 		_detail_tween.tween_property(detail_panel, "offset_left", shown_left, 0.28)
 		_detail_tween.tween_property(detail_panel, "offset_right", shown_right, 0.28)
 	else:
+		_detail_tween.set_parallel(true)
 		_detail_tween.tween_property(detail_panel, "modulate:a", 0.0, 0.18)
 		_detail_tween.tween_property(detail_panel, "offset_left", hidden_left, 0.22)
 		_detail_tween.tween_property(detail_panel, "offset_right", hidden_right, 0.22)
-		_detail_tween.chain().tween_callback(func() -> void:
-			if not _detail_open:
-				detail_panel.visible = false
-				detail_panel.modulate.a = 1.0
-				detail_panel.offset_left = shown_left
-				detail_panel.offset_right = shown_right
-				_sync_map_margins()
-		)
+		_detail_tween.set_parallel(false)
+		_detail_tween.tween_callback(_finish_detail_close)
+
+
+func _finish_detail_close() -> void:
+	if _detail_open or detail_panel == null:
+		return
+	detail_panel.visible = false
+	detail_panel.modulate.a = 1.0
+	detail_panel.offset_left = -340.0
+	detail_panel.offset_right = 0.0
+	_sync_map_margins()
 
 
 func _sync_map_margins() -> void:
@@ -741,7 +771,7 @@ func _setup_quest_tracker() -> void:
 	_quest_tracker.name = "QuestTracker"
 	_quest_tracker.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_quest_tracker.offset_left = 16
-	_quest_tracker.offset_top = 124
+	_quest_tracker.offset_top = 166
 	_quest_tracker.offset_right = 330
 	_quest_tracker.offset_bottom = 300
 	_quest_tracker.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -752,7 +782,7 @@ func _setup_quest_tracker() -> void:
 
 
 func _refresh_quest_button() -> void:
-	var b := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/Open_quests") as Button
+	var b := get_node_or_null("TopBar/TopMargin/TopColumn/ActionRow/Open_quests") as Button
 	if b == null or GameSession.quests == null:
 		return
 	var n := GameSession.quests.claimable_count()

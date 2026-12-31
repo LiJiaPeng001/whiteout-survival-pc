@@ -136,7 +136,7 @@ func _run() -> void:
 	var city := get_tree().current_scene
 	expect(city != null, "city scene loaded")
 	if city != null:
-		expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/AutoAssignButton") != null, "city has auto-assign button")
+		expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ActionRow/AutoAssignButton") != null, "city has auto-assign button")
 
 	# Save roundtrip includes new sections
 	expect(GameSession.save_game(), "save succeeds")

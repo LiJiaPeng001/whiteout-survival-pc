@@ -110,9 +110,11 @@ func _build_world() -> void:
 
 
 func _sync_size() -> void:
-	if _viewport == null:
+	# With stretch enabled, SubViewportContainer already mirrors our size into
+	# the child viewport. Setting size by hand only triggers engine warnings.
+	if _viewport == null or stretch:
 		return
-	var s := Vector2i(max(2, int(size.x)), max(2, int(size.y)))
+	var s := Vector2i(maxi(2, int(size.x)), maxi(2, int(size.y)))
 	_viewport.size = s
 
 

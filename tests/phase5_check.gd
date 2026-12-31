@@ -74,8 +74,8 @@ func _run() -> void:
 	expect(_level("study_hall") == 0, "study hall starts unbuilt")
 
 	var city := get_tree().current_scene
-	expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/Open_research") != null, "city has research entry")
-	expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/Open_quests") != null, "city has quest entry")
+	expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ActionRow/Open_research") != null, "city has research entry")
+	expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ActionRow/Open_quests") != null, "city has quest entry")
 	expect(city.get_node_or_null("QuestTracker") != null, "city shows quest tracker")
 
 	# Three trees.

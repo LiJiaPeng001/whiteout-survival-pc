@@ -107,7 +107,7 @@ func _run() -> void:
 	var city := get_tree().current_scene
 	expect(city != null, "city scene")
 	if city != null:
-		expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow/AttendanceButton") != null, "attendance button")
+		expect(city.get_node_or_null("TopBar/TopMargin/TopColumn/ActionRow/AttendanceButton") != null, "attendance button")
 
 	expect(GameSession.save_game(), "save ok")
 	var data := SaveManager.read_save()
