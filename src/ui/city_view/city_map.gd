@@ -1,176 +1,167 @@
-extends Control
-## 2D top-down city map with clickable building plots on a snowfield.
-## Right or middle drag pans, the wheel zooms, Home resets the view.
+extends SubViewportContainer
+## Hosts the 3D city world in a SubViewport. Keeps the CityMap API used by city_view.gd.
 
 signal building_selected(building_uid: String)
 
-const TILE := 56.0
-const DEFAULT_OFFSET := Vector2(0, 36)
-const MIN_ZOOM := 0.6
-const MAX_ZOOM := 1.8
-const ZOOM_STEP := 1.12
-const PLOT_SCRIPT := preload("res://src/ui/city_view/building_plot.gd")
+const WORLD_SCRIPT := preload("res://src/ui/city_view/city_world_3d.gd")
 
-var _plots: Dictionary = {}
-var _camera_offset := DEFAULT_OFFSET
-var _zoom := 1.0
-var _dragging := false
-var _drag_from := Vector2.ZERO
-var _offset_from := Vector2.ZERO
-@onready var plot_layer: Control = $PlotLayer
+var _world: Node3D
+var _viewport: SubViewport
 
 
 func _ready() -> void:
+	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	resized.connect(_layout)
+	_viewport = SubViewport.new()
+	_viewport.name = "TownViewport"
+	_viewport.transparent_bg = false
+	_viewport.handle_input_locally = false
+	_viewport.gui_disable_input = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.own_world_3d = true
+	_viewport.msaa_3d = Viewport.MSAA_2X
+	add_child(_viewport)
+	_build_world()
+	resized.connect(_sync_size)
+	_sync_size()
 	gui_input.connect(_on_gui_input)
+	if _world and not _world.building_selected.is_connected(_on_world_selected):
+		_world.building_selected.connect(_on_world_selected)
+
+
+func _build_world() -> void:
+	# Assemble a minimal 3D scene tree in code so city.tscn stays simple.
+	_world = Node3D.new()
+	_world.name = "CityWorld"
+	_world.set_script(WORLD_SCRIPT)
+
+	var env := WorldEnvironment.new()
+	env.name = "WorldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.55, 0.70, 0.86)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.75, 0.82, 0.9)
+	environment.ambient_light_energy = 0.7
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = environment
+	_world.add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-48, 35, 0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	_world.add_child(sun)
+
+	var fill := DirectionalLight3D.new()
+	fill.name = "FillLight"
+	fill.rotation_degrees = Vector3(-20, -120, 0)
+	fill.light_energy = 0.35
+	fill.light_color = Color(0.7, 0.8, 0.95)
+	_world.add_child(fill)
+
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(64, 64)
+	ground.mesh = plane
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.72, 0.80, 0.88)
+	gmat.roughness = 0.95
+	ground.material_override = gmat
+	_world.add_child(ground)
+
+	# Soft snow mounds as low discs
+	var snow_mat := BuildingFactory3D.make_mat(Color(0.88, 0.92, 0.97), 0.98)
+	for i in 16:
+		var mound := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.2 + (i % 4) * 0.4
+		cyl.bottom_radius = cyl.top_radius + 0.8
+		cyl.height = 0.18
+		mound.mesh = cyl
+		mound.material_override = snow_mat
+		var ang := i * TAU / 16.0
+		var rad := 5.0 + (i % 5) * 2.5
+		mound.position = Vector3(cos(ang) * rad, 0.05, sin(ang) * rad)
+		_world.add_child(mound)
+
+	var buildings := Node3D.new()
+	buildings.name = "Buildings"
+	_world.add_child(buildings)
+	var decor := Node3D.new()
+	decor.name = "Decor"
+	_world.add_child(decor)
+	var paths := Node3D.new()
+	paths.name = "Paths"
+	_world.add_child(paths)
+
+	var cam := Camera3D.new()
+	cam.name = "Camera3D"
+	cam.fov = 42.0
+	cam.current = true
+	_world.add_child(cam)
+
+	_viewport.add_child(_world)
+
+
+func _sync_size() -> void:
+	if _viewport == null:
+		return
+	var s := Vector2i(max(2, int(size.x)), max(2, int(size.y)))
+	_viewport.size = s
 
 
 func bind_sim(sim: CitySim) -> void:
-	_rebuild()
-	refresh(sim)
-
-
-func _rebuild() -> void:
-	for child in plot_layer.get_children():
-		child.queue_free()
-	_plots.clear()
-	for def in DataLoader.buildings:
-		var id := str(def["id"])
-		var plot: Control = Control.new()
-		plot.set_script(PLOT_SCRIPT)
-		plot_layer.add_child(plot)
-		plot.setup(id, def, Vector2.ONE * TILE)
-		plot.selected.connect(_on_plot_selected)
-		plot.camera_input.connect(_on_gui_input)
-		_plots[id] = plot
-	_layout()
-
-
-## Moves and scales existing plots. Panning and zooming never recreate nodes.
-func _layout() -> void:
-	var origin := size * 0.5 + _camera_offset
-	var tile := TILE * _zoom
-	for def in DataLoader.buildings:
-		var id := str(def["id"])
-		if not _plots.has(id):
-			continue
-		var map_pos: Array = def.get("map_pos", [0, 0])
-		var map_size: Array = def.get("map_size", [2, 2])
-		var px := Vector2(float(map_pos[0]) * tile, float(map_pos[1]) * tile)
-		var sz := Vector2(float(map_size[0]) * tile, float(map_size[1]) * tile)
-		var plot: Control = _plots[id]
-		plot.position = origin + px - sz * 0.5
-		plot.size = sz
-		if plot.has_method("set_zoom"):
-			plot.set_zoom(_zoom)
-	queue_redraw()
+	if _world and _world.has_method("bind_sim"):
+		_world.bind_sim(sim)
 
 
 func refresh(sim: CitySim) -> void:
-	for uid in _plots:
-		var plot: Control = _plots[uid]
-		if plot.has_method("refresh"):
-			plot.refresh(sim)
+	if _world and _world.has_method("refresh"):
+		_world.refresh(sim)
 
 
 func set_selected(uid: String) -> void:
-	for id in _plots:
-		var plot: Control = _plots[id]
-		if plot.has_method("set_selected"):
-			plot.set_selected(id == uid)
+	if _world and _world.has_method("set_selected"):
+		_world.set_selected(uid)
 
 
 func get_zoom() -> float:
-	return _zoom
-
-
-## Zooms around a point in map coordinates, keeping that point under the cursor.
-func zoom_at(factor: float, pivot: Vector2) -> void:
-	var new_zoom := clampf(_zoom * factor, MIN_ZOOM, MAX_ZOOM)
-	if is_equal_approx(new_zoom, _zoom):
-		return
-	var center := size * 0.5
-	var ratio := new_zoom / _zoom
-	_camera_offset = pivot - center - (pivot - center - _camera_offset) * ratio
-	_zoom = new_zoom
-	_clamp_offset()
-	_layout()
-	if GameSession.sim != null:
-		refresh(GameSession.sim)
+	if _world and _world.has_method("get_zoom"):
+		return _world.get_zoom()
+	return 1.0
 
 
 func zoom_center(factor: float) -> void:
-	zoom_at(factor, size * 0.5)
+	if _world and _world.has_method("zoom_center"):
+		_world.zoom_center(factor)
 
 
 func reset_view() -> void:
-	_camera_offset = DEFAULT_OFFSET
-	_zoom = 1.0
-	_layout()
-	if GameSession.sim != null:
-		refresh(GameSession.sim)
+	if _world and _world.has_method("reset_view"):
+		_world.reset_view()
 
 
 func focus_building(uid: String) -> void:
-	for def in DataLoader.buildings:
-		if str(def["id"]) != uid:
-			continue
-		var map_pos: Array = def.get("map_pos", [0, 0])
-		var map_size: Array = def.get("map_size", [2, 2])
-		var middle := Vector2(float(map_pos[0]) + float(map_size[0]) * 0.5, float(map_pos[1]) + float(map_size[1]) * 0.5)
-		_camera_offset = -middle * TILE * _zoom
-		_clamp_offset()
-		_layout()
-		return
-
-
-func _clamp_offset() -> void:
-	var limit := Vector2(14, 10) * TILE * _zoom + size * 0.5
-	_camera_offset = _camera_offset.clamp(-limit, limit)
-
-
-func _on_plot_selected(uid: String) -> void:
-	set_selected(uid)
-	building_selected.emit(uid)
+	if _world and _world.has_method("focus_building"):
+		_world.focus_building(uid)
 
 
 func _on_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		# Events forwarded from a plot are in plot coordinates; convert to map coordinates.
-		var local := mb.position
-		if mb.button_index == MOUSE_BUTTON_MIDDLE or mb.button_index == MOUSE_BUTTON_RIGHT:
-			if mb.pressed:
-				_dragging = true
-				_drag_from = local
-				_offset_from = _camera_offset
-			else:
-				_dragging = false
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom_at(ZOOM_STEP, local)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom_at(1.0 / ZOOM_STEP, local)
-	elif event is InputEventMouseMotion and _dragging:
-		var mm := event as InputEventMouseMotion
-		_camera_offset = _offset_from + (mm.position - _drag_from)
-		_clamp_offset()
-		_layout()
-		if GameSession.sim != null:
-			refresh(GameSession.sim)
+	if _world and _world.has_method("handle_input"):
+		_world.handle_input(event, size)
 
 
-func _draw() -> void:
-	# Soft grid for top-down readability.
-	var origin := size * 0.5 + _camera_offset
-	var grid := Color(0.55, 0.65, 0.78, 0.12)
-	var tile := TILE * _zoom
-	var extent := 16
-	for x in range(-extent, extent + 1):
-		var sx := origin.x + float(x) * tile
-		draw_line(Vector2(sx, origin.y - extent * tile), Vector2(sx, origin.y + extent * tile), grid, 1.0)
-	for y in range(-extent, extent + 1):
-		var sy := origin.y + float(y) * tile
-		draw_line(Vector2(origin.x - extent * tile, sy), Vector2(origin.x + extent * tile, sy), grid, 1.0)
-	# Center marker under the hearth.
-	draw_circle(origin, 6.0, Color(0.9, 0.55, 0.25, 0.35))
+func _on_world_selected(uid: String) -> void:
+	building_selected.emit(uid)
+
+
+func _enter_tree() -> void:
+	pass
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_sync_size()
