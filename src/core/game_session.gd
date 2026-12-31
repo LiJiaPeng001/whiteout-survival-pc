@@ -44,14 +44,6 @@ func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced)
 
 
-func _process(delta: float) -> void:
-	# Idle rewards track real time even while paused, so pausing is not worse than quitting.
-	if not active or heroes == null or delta <= 0.0:
-		return
-	if GameClock.paused:
-		heroes.add_offline_seconds(delta)
-
-
 func start_new_game() -> void:
 	GameClock.reset()
 	GameClock.sim_seconds = (8.0 / 24.0) * GameClock.SECONDS_PER_DAY

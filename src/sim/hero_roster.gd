@@ -576,7 +576,7 @@ func tick(_delta_sim: float) -> void:
 	pass
 
 
-## Adds real elapsed seconds to the idle timer (offline, paused, or running at any speed).
+## Adds real elapsed seconds to the idle timer (offline, or running at any speed).
 func add_offline_seconds(seconds: float) -> void:
 	if highest_cleared <= 0:
 		return

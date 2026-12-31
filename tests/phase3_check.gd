@@ -174,13 +174,13 @@ func _run() -> void:
 	heroes.idle_seconds = heroes.idle_cap() * 2.0
 	heroes.add_offline_seconds(0.0)
 	expect(is_equal_approx(heroes.idle_seconds, heroes.idle_cap()), "idle time capped")
-	# Paused real time still accrues idle.
+	# Pause freezes the city, so idle rewards must freeze too.
 	heroes.idle_seconds = 10.0
 	var paused_before := heroes.idle_seconds
 	GameClock.set_paused(true)
 	for i in 5:
-		GameSession._process(1.0)
-	expect(heroes.idle_seconds >= paused_before + 4.9, "idle accrues while paused, got %f" % heroes.idle_seconds)
+		GameClock.advance(1.0)
+	expect(is_equal_approx(heroes.idle_seconds, paused_before), "idle does not accrue while paused, got %f" % heroes.idle_seconds)
 	GameClock.set_paused(false)
 	heroes.idle_seconds = 3600.0
 	var pending := heroes.idle_pending()
