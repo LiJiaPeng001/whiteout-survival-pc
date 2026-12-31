@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled, cull_disabled;
 
-uniform vec3 rock_dark : source_color = vec3(0.10, 0.14, 0.24);
-uniform vec3 rock_mid : source_color = vec3(0.18, 0.24, 0.38);
-uniform vec3 rock_light : source_color = vec3(0.28, 0.34, 0.48);
-uniform vec3 rock_cool : source_color = vec3(0.22, 0.28, 0.36);
-uniform vec3 snow_col : source_color = vec3(0.88, 0.92, 0.96);
+uniform vec3 rock_dark : source_color = vec3(0.06, 0.09, 0.18);
+uniform vec3 rock_mid : source_color = vec3(0.12, 0.17, 0.30);
+uniform vec3 rock_light : source_color = vec3(0.20, 0.26, 0.40);
+uniform vec3 rock_cool : source_color = vec3(0.14, 0.20, 0.30);
+uniform vec3 snow_col : source_color = vec3(0.82, 0.86, 0.93);
 uniform float snow_line : hint_range(0.0, 20.0) = 9.2;
 
 varying vec3 world_pos;
@@ -49,12 +49,12 @@ void fragment() {
 	col = mix(col, rock_dark * 0.7, vcrack * 0.65);
 	float facet = 0.72 + 0.42 * abs(n.x) + 0.22 * abs(n.z) + 0.10 * n.y;
 	col *= facet;
-	// Only nearly horizontal crest/shelf tops get a light dusting — slanted faces stay dark rock.
-	float up = smoothstep(0.88, 0.98, n.y);
-	float snow = up * smoothstep(snow_line - 0.8, snow_line + 1.5, world_pos.y);
-	snow *= 0.35 + 0.40 * noise(vec2(along * 0.7, world_pos.y * 0.4));
-	col = mix(col, snow_col, clamp(snow, 0.0, 1.0));
+	// Snow only on near-horizontal ledge tops; keep vertical faces dark.
+	float up = smoothstep(0.82, 0.97, n.y);
+	float snow = up * (0.55 + 0.45 * noise(vec2(along * 0.55, world_pos.y * 0.4)));
+	snow *= smoothstep(2.0, 8.0, world_pos.y);
+	col = mix(col, snow_col, clamp(snow, 0.0, 1.0) * 0.88);
 	ALBEDO = col;
-	EMISSION = col * 0.42;
+	EMISSION = col * 0.28;
 	ROUGHNESS = 0.94;
 }

@@ -7,7 +7,7 @@ const TILE := 2.0
 const MIN_DIST := 13.0
 const PAN_LIMIT := 0.42
 const MAX_DIST := 19.0
-const DEFAULT_DIST := 17.4
+const DEFAULT_DIST := 17.5
 const PITCH_DEG := -46.0
 const YAW_DEG := 38.0
 
@@ -257,11 +257,11 @@ func _refresh_building(node: Node3D, uid: String, sim: CitySim) -> void:
 			light.visible = sim.hearth_on
 			light.light_energy = 6.5 if sim.hearth_max_power else 5.0
 	elif uid == "kitchen":
-		_set_fx(node, false, true, true)
+		_set_fx(node, false, true, false)
 		for n in ["SteamPuffs", "SmokePuffs"]:
 			var puff: Node3D = node.get_node_or_null(n)
 			if puff:
-				puff.visible = true
+				puff.visible = false
 	elif uid == "lumber_camp":
 		var working := sim.count_assigned(uid) > 0
 		_set_fx(node, false, false, false)
@@ -610,42 +610,47 @@ func _bay(t: float, center: float, width: float, depth: float) -> float:
 
 
 func _rim_radius(t: float) -> float:
-	# Organic outline, but the rim stays outside the town and outside the camera.
-	var r := 16.6
-	r += 1.15 * sin(t * 2.0 + 0.35)
-	r += 0.72 * sin(t * 3.0 - 0.9)
-	r += 0.48 * sin(t * 5.0 + 1.4)
-	r += 0.30 * sin(t * 8.0 - 0.4) + 0.18 * sin(t * 13.0 + 1.1)
-	r -= _bay(t, 0.55, 0.52, 1.35)
-	r -= _bay(t, 2.45, 0.46, 1.15)
-	r -= _bay(t, 4.15, 0.55, 1.45)
-	r += _bay(t, 1.45, 0.40, 1.05)
-	r += _bay(t, 3.35, 0.38, 0.95)
-	r += _bay(t, 5.45, 0.42, 0.85)
-	# Screen-left: pull inward so the cliff edge stays in frame.
-	r -= _bay(t, 2.30, 0.62, 2.5)
-	# Screen-right (t~0.0-0.8): pull hard so dark rock fills the edge instead of
-	# the pale outer snow slope that used to dominate farthest pan.
-	r -= _bay(t, 0.28, 0.70, 2.05)
-	r -= _bay(t, 0.95, 0.40, 1.15)
+	# Organic outline with bays and protrusions; stay outside the town and camera.
+	var r := 16.4
+	r += 1.35 * sin(t * 2.0 + 0.35)
+	r += 0.95 * sin(t * 3.0 - 0.9)
+	r += 0.62 * sin(t * 5.0 + 1.4)
+	r += 0.42 * sin(t * 8.0 - 0.4) + 0.28 * sin(t * 13.0 + 1.1)
+	r += 0.22 * sin(t * 19.0 + 0.6)
+	# Sharp bays (in) and lobes (out) for an irregular silhouette.
+	r -= _bay(t, 0.55, 0.42, 1.85)
+	r -= _bay(t, 2.45, 0.38, 1.55)
+	r -= _bay(t, 4.15, 0.48, 1.75)
+	r += _bay(t, 1.45, 0.32, 1.55)
+	r += _bay(t, 3.35, 0.30, 1.35)
+	r += _bay(t, 5.45, 0.34, 1.25)
+	# Screen-left: keep cliff in frame without burying the camera.
+	r -= _bay(t, 2.30, 0.55, 2.15)
+	# Screen-right: dark rock at the edge, not a pale ramp — but leave room to pan.
+	r -= _bay(t, 0.28, 0.58, 1.85)
+	r -= _bay(t, 0.95, 0.36, 1.05)
+	# Opposite-pan side (NW / t~3.5-4.5): pull in so a cliff edge stays visible.
+	r -= _bay(t, 3.85, 0.55, 1.65)
 	return r
 
 
 func _rim_top(t: float) -> float:
-	# Uneven rim, but never so low that the camera looks over it onto exterior snow.
-	var h := 16.4
-	h += 1.9 * sin(t * 2.0 + 0.2)
-	h += 1.25 * sin(t * 3.0 - 0.7)
-	h += 0.95 * sin(t * 5.0 + 1.3)
-	h += 0.65 * sin(t * 9.0 + 0.5)
-	h += 0.42 * sin(t * 13.0) + 0.28 * sin(t * 17.0 + 0.8)
-	h -= _bay(t, 1.1, 0.34, 1.5)
-	h += _bay(t, 3.8, 0.32, 1.6)
-	h -= _bay(t, 5.1, 0.30, 1.1)
-	# Screen-right: raise the crest so the camera hits dark rock, not a pale snow plateau.
-	h += _bay(t, 0.30, 0.65, 1.85)
-	h += _bay(t, 0.85, 0.38, 1.05)
-	return maxf(h, 14.75)
+	# Strongly uneven crest: peaks and notches, never so low the camera looks over it.
+	var h := 16.6
+	h += 2.4 * sin(t * 2.0 + 0.2)
+	h += 1.65 * sin(t * 3.0 - 0.7)
+	h += 1.25 * sin(t * 5.0 + 1.3)
+	h += 0.95 * sin(t * 9.0 + 0.5)
+	h += 0.55 * sin(t * 13.0) + 0.40 * sin(t * 17.0 + 0.8)
+	h += 0.35 * sin(t * 23.0 - 0.4)
+	h -= _bay(t, 1.1, 0.28, 2.2)
+	h += _bay(t, 3.8, 0.28, 2.1)
+	h -= _bay(t, 5.1, 0.26, 1.8)
+	h += _bay(t, 0.30, 0.55, 2.2)
+	h += _bay(t, 0.85, 0.32, 1.4)
+	# Opposite-pan crest stays tall enough to read as cliff, not open snow.
+	h += _bay(t, 3.90, 0.50, 1.8)
+	return maxf(h, 14.5)
 
 
 func _lobe(t: float, center: float, width: float) -> float:
@@ -654,23 +659,26 @@ func _lobe(t: float, center: float, width: float) -> float:
 
 
 func _shelf_push(t: float, level: int) -> float:
-	# Broad rock shelves at a few places, wide enough not to become spikes.
-	var push := 0.25
+	# Broken shelves at staggered angles — not a regular band around the pit.
+	var push := 0.35
 	if level == 0:
-		push += 3.6 * _lobe(t, 0.85, 0.42)
-		push += 3.1 * _lobe(t, 2.55, 0.38)
-		push += 3.4 * _lobe(t, 4.35, 0.44)
-		push += 2.8 * _lobe(t, 5.75, 0.36)
+		push += 4.2 * _lobe(t, 0.75, 0.34)
+		push += 3.6 * _lobe(t, 2.40, 0.32)
+		push += 4.0 * _lobe(t, 4.20, 0.36)
+		push += 3.2 * _lobe(t, 5.65, 0.30)
+		push += 2.4 * _lobe(t, 1.55, 0.22)
 	elif level == 1:
-		push += 3.0 * _lobe(t, 1.65, 0.40)
-		push += 3.3 * _lobe(t, 3.45, 0.42)
-		push += 2.7 * _lobe(t, 5.15, 0.36)
-		push += 2.5 * _lobe(t, 0.15, 0.34)
+		push += 3.6 * _lobe(t, 1.55, 0.32)
+		push += 3.9 * _lobe(t, 3.35, 0.34)
+		push += 3.2 * _lobe(t, 5.05, 0.30)
+		push += 3.0 * _lobe(t, 0.20, 0.28)
+		push += 2.2 * _lobe(t, 4.55, 0.22)
 	else:
-		push += 2.4 * _lobe(t, 2.15, 0.36)
-		push += 2.8 * _lobe(t, 3.95, 0.38)
-		push += 2.2 * _lobe(t, 5.55, 0.32)
-		push += 2.3 * _lobe(t, 0.55, 0.34)
+		push += 2.8 * _lobe(t, 2.05, 0.30)
+		push += 3.3 * _lobe(t, 3.85, 0.32)
+		push += 2.6 * _lobe(t, 5.45, 0.28)
+		push += 2.7 * _lobe(t, 0.65, 0.28)
+		push += 2.0 * _lobe(t, 1.95, 0.20)
 	return push
 
 
@@ -694,7 +702,7 @@ func _rim_anchor(t: float) -> Vector3:
 
 
 func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
-	var steps := 96
+	var steps := 128
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Flat facets so ledges and broken shelves stay visible instead of being smoothed into a wall.
@@ -712,47 +720,61 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		var top := _rim_top(t)
 		# Ledges stick into the pit only in a few places. Elsewhere the face stays a steep wall.
 		# Broken shelves: deep only where a lobe peaks, tapering out so the face is not a ring of steps.
-		var low := maxf(0.0, _shelf_push(t, 0) - 0.55) * 1.35
-		var mid := maxf(0.0, _shelf_push(t, 1) - 0.55) * 1.25
-		var high := maxf(0.0, _shelf_push(t, 2) - 0.55) * 1.15
+		var low := maxf(0.0, _shelf_push(t, 0) - 0.40) * 1.45
+		var mid := maxf(0.0, _shelf_push(t, 1) - 0.40) * 1.35
+		var high := maxf(0.0, _shelf_push(t, 2) - 0.40) * 1.25
 		# Extra broken shelves on the screen-right face.
 		var right_boost := exp(-pow(_ang_diff(t, 0.35) / 0.85, 2.0))
-		low += 1.35 * right_boost
-		mid += 1.10 * right_boost
+		low += 1.25 * right_boost
+		mid += 1.05 * right_boost
 		high += 0.85 * right_boost
-		var wall := 0.12 + (_buttress(t, 0) + _rib(t, 0)) * 0.55
-		var wall1 := 0.08 + (_buttress(t, 1) + _rib(t, 1)) * 0.48
-		var wall2 := 0.16 + (_buttress(t, 2) + _rib(t, 2)) * 0.42
-		var jag := 0.55 * sin(t * 6.0 + 0.4) + 0.36 * sin(t * 11.0 - 0.7) + 0.22 * sin(t * 17.0 + 0.3)
-		jag += 0.45 * right_boost * sin(t * 9.0 + 1.1)
-		var rib_shift := _rib(t, 0) * 0.45 + _buttress(t, 1) * 0.32
+		# Mild boost on opposite-pan face too.
+		var opp_boost := exp(-pow(_ang_diff(t, 3.90) / 0.90, 2.0))
+		low += 0.75 * opp_boost
+		mid += 0.60 * opp_boost
+		high += 0.45 * opp_boost
+		var wall := 0.08 + (_buttress(t, 0) + _rib(t, 0)) * 0.72
+		var wall1 := 0.04 + (_buttress(t, 1) + _rib(t, 1)) * 0.62
+		var wall2 := 0.10 + (_buttress(t, 2) + _rib(t, 2)) * 0.55
+		var jag := 0.72 * sin(t * 6.0 + 0.4) + 0.48 * sin(t * 11.0 - 0.7) + 0.32 * sin(t * 17.0 + 0.3)
+		jag += 0.55 * right_boost * sin(t * 9.0 + 1.1)
+		jag += 0.40 * exp(-pow(_ang_diff(t, 3.90) / 0.90, 2.0)) * sin(t * 10.0)
+		var rib_shift := _rib(t, 0) * 0.62 + _buttress(t, 1) * 0.45
 		var pts: Array[Vector3] = []
 		# Uneven shelf elevations so the face is broken ledges, not regular bands.
-		var y0 := 0.12 + 0.05 * sin(t * 5.0)
-		var y1 := 0.20 + 0.06 * sin(t * 3.0 + 0.4)
-		var y2 := 0.30 + 0.08 * sin(t * 7.0 - 0.5) + 0.04 * right_boost
-		var y3 := 0.38 + 0.07 * sin(t * 4.0 + 1.1)
-		var y4 := 0.46 + 0.09 * sin(t * 6.0 - 0.2)
-		var y5 := 0.58 + 0.08 * sin(t * 5.0 + 0.7)
-		var y6 := 0.66 + 0.07 * sin(t * 8.0)
-		var y7 := 0.74 + 0.06 * sin(t * 3.5 + 0.9)
-		var y8 := 0.82 + 0.05 * sin(t * 9.0 - 0.3)
-		var y9 := 0.90 + 0.04 * sin(t * 4.5)
-		# Steep dark face. Positive radial is outward, negative reaches into the pit.
-		pts.append(anchor + radial * (wall + 0.25 + rib_shift * 0.2) + Vector3(0, -0.35, 0))
-		pts.append(anchor + radial * (wall + rib_shift * 0.15) + Vector3(0, top * y0, 0))
-		pts.append(anchor + radial * (wall - low) + Vector3(0, top * y1, 0))
-		pts.append(anchor + radial * (wall - low - 0.15 * right_boost) + Vector3(0, top * y2, 0))
-		pts.append(anchor + radial * wall1 + Vector3(0, top * y3, 0))
-		pts.append(anchor + radial * (wall1 + 0.08 * jag) + Vector3(0, top * y4, 0))
-		pts.append(anchor + radial * (wall1 - mid) + Vector3(0, top * (y4 + 0.03), 0))
-		pts.append(anchor + radial * (wall1 - mid - 0.2 * right_boost) + Vector3(0, top * y5, 0))
-		pts.append(anchor + radial * wall2 + Vector3(0, top * y6, 0))
-		pts.append(anchor + radial * (wall2 + 0.1 * jag) + Vector3(0, top * y7, 0))
-		pts.append(anchor + radial * (wall2 - high) + Vector3(0, top * (y7 + 0.03), 0))
-		pts.append(anchor + radial * (wall2 - high - 0.15 * right_boost) + Vector3(0, top * y8, 0))
-		pts.append(anchor + radial * (wall2 + 0.05) + Vector3(0, top * y9, 0))
-		pts.append(anchor + radial * (wall2 + 0.02 + jag * 0.3) + Vector3(0, top - 0.55, 0))
+		var y0 := 0.10 + 0.06 * sin(t * 5.0)
+		var y1 := 0.18 + 0.08 * sin(t * 3.0 + 0.4)
+		var y2 := 0.28 + 0.10 * sin(t * 7.0 - 0.5) + 0.05 * right_boost
+		var y3 := 0.36 + 0.09 * sin(t * 4.0 + 1.1)
+		var y4 := 0.45 + 0.11 * sin(t * 6.0 - 0.2)
+		var y5 := 0.56 + 0.10 * sin(t * 5.0 + 0.7)
+		var y6 := 0.65 + 0.09 * sin(t * 8.0)
+		var y7 := 0.74 + 0.08 * sin(t * 3.5 + 0.9)
+		var y8 := 0.83 + 0.07 * sin(t * 9.0 - 0.3)
+		var y9 := 0.91 + 0.05 * sin(t * 4.5)
+		# Extra inward shelves break the pale snow apron between town and rim.
+		var apron := 0.45 * right_boost + 0.30 * exp(-pow(_ang_diff(t, 2.30) / 0.85, 2.0)) + 0.35 * exp(-pow(_ang_diff(t, 3.90) / 0.90, 2.0))
+		# Steep dark face with clear horizontal shelf tops (same Y, big radial jump).
+		pts.append(anchor + radial * (wall + 0.35 + rib_shift * 0.25) + Vector3(0, -0.35, 0))
+		pts.append(anchor + radial * (wall + rib_shift * 0.2) + Vector3(0, top * y0, 0))
+		# low shelf: wall -> deep ledge -> flat top -> back to wall
+		pts.append(anchor + radial * (wall - low * 0.15) + Vector3(0, top * y1, 0))
+		pts.append(anchor + radial * (wall - low - apron * 0.55) + Vector3(0, top * y1 + 0.05, 0))
+		pts.append(anchor + radial * (wall - low - apron * 0.9) + Vector3(0, top * y2, 0))
+		pts.append(anchor + radial * (wall1 + 0.2 + jag * 0.08) + Vector3(0, top * y3, 0))
+		pts.append(anchor + radial * (wall1 + 0.15 * jag) + Vector3(0, top * y4, 0))
+		# mid shelf
+		pts.append(anchor + radial * (wall1 - mid * 0.2) + Vector3(0, top * y4 + 0.08, 0))
+		pts.append(anchor + radial * (wall1 - mid - apron * 0.85) + Vector3(0, top * y4 + 0.12, 0))
+		pts.append(anchor + radial * (wall1 - mid - apron * 1.35) + Vector3(0, top * y5, 0))
+		pts.append(anchor + radial * (wall2 + 0.25) + Vector3(0, top * y6, 0))
+		pts.append(anchor + radial * (wall2 + 0.18 * jag) + Vector3(0, top * y7, 0))
+		# high shelf
+		pts.append(anchor + radial * (wall2 - high * 0.2) + Vector3(0, top * y7 + 0.06, 0))
+		pts.append(anchor + radial * (wall2 - high - apron * 0.75) + Vector3(0, top * y7 + 0.10, 0))
+		pts.append(anchor + radial * (wall2 - high - apron * 1.1) + Vector3(0, top * y8, 0))
+		pts.append(anchor + radial * (wall2 + 0.12) + Vector3(0, top * y9, 0))
+		pts.append(anchor + radial * (wall2 + 0.04 + jag * 0.55) + Vector3(0, top - 0.55, 0))
 		# Jagged crest: rock teeth rise above the snow pockets so the rim silhouette stays dark.
 		var tooth := 0.35 + 0.55 * maxf(0.0, sin(t * 11.0 + 0.4)) + 0.30 * maxf(0.0, sin(t * 17.0 - 0.6))
 		tooth += 0.40 * right_boost
@@ -760,9 +782,10 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		pts.append(anchor + radial * (0.55 + jag + 0.35 * tooth) + Vector3(0, top + tooth, 0))
 		pts.append(anchor + radial * (0.25 + jag * 0.4) + Vector3(0, top + tooth * 0.35, 0))
 		rings.append(pts)
-		# Snow sits in the pockets between teeth, thin and mostly inward — not a pale outer slope.
-		var thick := 0.38 + 0.14 * sin(t * 3.0 + 0.5) + 0.08 * sin(t * 8.0)
-		thick *= 1.0 - 0.70 * exp(-pow(_ang_diff(t, 0.35) / 0.90, 2.0))
+		# Snow in crest pockets only; stay thin on the right so the edge reads as rock.
+		var thick := 0.32 + 0.12 * sin(t * 3.0 + 0.5) + 0.08 * sin(t * 8.0)
+		thick *= 1.0 - 0.75 * exp(-pow(_ang_diff(t, 0.35) / 0.90, 2.0))
+		thick *= 1.0 - 0.35 * exp(-pow(_ang_diff(t, 3.90) / 0.95, 2.0))
 		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, tooth * 0.55, 0) + radial * 0.05
 		var cap_h := 0.18 + 0.10 * sin(t * 4.0 + 0.3) + 0.06 * sin(t * 9.0)
 		outer_top.append(snow_lip + radial * thick + Vector3(0, cap_h, 0))
@@ -807,16 +830,17 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		snow_st.add_vertex(cap_under[j])
 		var ta := float(i) / float(steps) * TAU
 		var tb := float(j) / float(steps) * TAU
-		var shelf_pairs := [[3, 4, 0], [7, 8, 1], [11, 12, 2]]
+		var shelf_pairs := [[3, 5, 0], [8, 10, 1], [13, 15, 2]]
 		for pair in shelf_pairs:
 			var lip_i: int = pair[0]
 			var wall_i: int = pair[1]
 			var level: int = pair[2]
-			if false and (_shelf_push(ta, level) > 1.7 or _shelf_push(tb, level) > 1.7):
-				var s0: Vector3 = a[lip_i] + Vector3(0, 0.06, 0)
-				var s1: Vector3 = a[wall_i] + Vector3(0, 0.06, 0)
-				var s2: Vector3 = b[wall_i] + Vector3(0, 0.06, 0)
-				var s3: Vector3 = b[lip_i] + Vector3(0, 0.06, 0)
+			# Only the deepest shelves get a thin snow cap — avoid shard triangles.
+			if _shelf_push(ta, level) > 2.8 and _shelf_push(tb, level) > 2.8:
+				var s0: Vector3 = a[lip_i] + Vector3(0, 0.08, 0)
+				var s1: Vector3 = a[wall_i] + Vector3(0, 0.08, 0)
+				var s2: Vector3 = b[wall_i] + Vector3(0, 0.08, 0)
+				var s3: Vector3 = b[lip_i] + Vector3(0, 0.08, 0)
 				snow_st.add_vertex(s0)
 				snow_st.add_vertex(s2)
 				snow_st.add_vertex(s1)
@@ -844,7 +868,7 @@ func _rebuild_canyon() -> void:
 	add_child(canyon)
 
 	var rock_mat := _rock_material(20.0)
-	var snow_cap := BuildingFactory3D.make_mat(Color(0.72, 0.74, 0.84), 0.92)
+	var snow_cap := BuildingFactory3D.make_mat(Color(0.64, 0.68, 0.80), 0.90)
 	snow_cap.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var snow_mat := ShaderMaterial.new()
 	snow_mat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
@@ -892,6 +916,37 @@ func _rebuild_canyon() -> void:
 	outer_mi.mesh = ost.commit()
 	outer_mi.material_override = snow_mat
 	canyon.add_child(outer_mi)
+
+	# Dark talus at the cliff foot so the town snow does not read as a pale ramp into the wall.
+	var talus := SurfaceTool.new()
+	talus.begin(Mesh.PRIMITIVE_TRIANGLES)
+	talus.set_smooth_group(-1)
+	var talus_steps := 96
+	for i in talus_steps:
+		var j := (i + 1) % talus_steps
+		var ta := float(i) / float(talus_steps) * TAU
+		var tb := float(j) / float(talus_steps) * TAU
+		var aa := _rim_anchor(ta)
+		var ab := _rim_anchor(tb)
+		var ra := Vector3(aa.x, 0.0, aa.z).normalized()
+		var rb := Vector3(ab.x, 0.0, ab.z).normalized()
+		var jag_a := 0.55 + 0.45 * absf(sin(ta * 7.0))
+		var jag_b := 0.55 + 0.45 * absf(sin(tb * 7.0 + 0.4))
+		var a0 := aa - ra * (1.1 + jag_a) + Vector3(0, 0.02, 0)
+		var a1 := aa - ra * (0.15) + Vector3(0, 0.35 + 0.55 * jag_a, 0)
+		var a2 := aa - ra * (0.35 + 0.4 * jag_a) + Vector3(0, 1.1 + 0.7 * jag_a, 0)
+		var b0 := ab - rb * (1.1 + jag_b) + Vector3(0, 0.02, 0)
+		var b1 := ab - rb * (0.15) + Vector3(0, 0.35 + 0.55 * jag_b, 0)
+		var b2 := ab - rb * (0.35 + 0.4 * jag_b) + Vector3(0, 1.1 + 0.7 * jag_b, 0)
+		for tri in [[a0, a1, b1], [a0, b1, b0], [a1, a2, b2], [a1, b2, b1]]:
+			talus.add_vertex(tri[0])
+			talus.add_vertex(tri[1])
+			talus.add_vertex(tri[2])
+	talus.generate_normals()
+	var talus_mi := MeshInstance3D.new()
+	talus_mi.mesh = talus.commit()
+	talus_mi.material_override = rock_mat
+	canyon.add_child(talus_mi)
 
 	for i in 12:
 		var ang := float(i) * TAU / 12.0 + 0.35
