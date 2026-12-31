@@ -40,6 +40,8 @@ var _guide: TutorialPanel
 var _auto_assign_button: Button
 var _attendance_button: Button
 var _guide_layer: CanvasLayer
+var _detail_tween: Tween
+var _detail_open := false
 
 
 func _ready() -> void:
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_setup_guide()
 	_setup_auto_assign()
 	_setup_attendance()
+	_layout_top_bar()
 	_connect_sim()
 	_refresh_all()
 	if not GameSession.pending_notice.is_empty():
@@ -274,6 +277,34 @@ func _refresh_all() -> void:
 		_refresh_log()
 
 
+
+func _layout_top_bar() -> void:
+	# Keep the day and clock readable. The clock row was overcrowded, so the
+	# left edge clipped "第" and the time was covered by the following labels.
+	day_label.custom_minimum_size = Vector2(210, 0)
+	day_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	day_label.clip_text = false
+	var clock_row := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow") as HBoxContainer
+	if clock_row == null:
+		return
+	var move_names := [
+		"Open_heroes", "Open_recruit", "Open_exploration", "Open_troops",
+		"Open_world", "Open_research", "Open_quests",
+		"GuideButton", "SettingsButton", "AttendanceButton", "AutoAssignButton",
+	]
+	var host := resource_bar
+	var spacer := Control.new()
+	spacer.name = "TopActionSpacer"
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.add_child(spacer)
+	for child_name in move_names:
+		var node := clock_row.get_node_or_null(child_name)
+		if node == null:
+			continue
+		clock_row.remove_child(node)
+		host.add_child(node)
+
+
 func _refresh_clock() -> void:
 	day_label.text = "第 %d 天  %s" % [GameClock.get_day(), GameClock.get_time_text()]
 	pause_button.text = "继续" if GameClock.paused else "暂停"
@@ -402,19 +433,59 @@ func _refresh_weather_visuals() -> void:
 func _on_building_selected(uid: String) -> void:
 	_selected_uid = uid
 	_detail_signature = ""
+	var already_open := _detail_open and detail_panel.visible
 	detail_panel.visible = true
+	_detail_open = true
 	_sync_map_margins()
 	if city_map.has_method("set_selected"):
 		city_map.set_selected(uid)
 	_populate_detail(uid)
+	if not already_open:
+		_animate_detail(true)
 
 
 func _hide_detail() -> void:
-	detail_panel.visible = false
 	_selected_uid = ""
-	_sync_map_margins()
+	_detail_open = false
 	if city_map.has_method("set_selected"):
 		city_map.set_selected("")
+	_animate_detail(false)
+
+
+
+func _animate_detail(opening: bool) -> void:
+	if detail_panel == null:
+		return
+	if _detail_tween != null and _detail_tween.is_valid():
+		_detail_tween.kill()
+	var shown_left := -340.0
+	var shown_right := 0.0
+	var hidden_left := 24.0
+	var hidden_right := 364.0
+	_detail_tween = create_tween()
+	_detail_tween.set_parallel(true)
+	_detail_tween.set_trans(Tween.TRANS_CUBIC)
+	_detail_tween.set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN)
+	if opening:
+		detail_panel.visible = true
+		detail_panel.modulate.a = 0.0
+		detail_panel.offset_left = hidden_left
+		detail_panel.offset_right = hidden_right
+		_detail_tween.tween_property(detail_panel, "modulate:a", 1.0, 0.22)
+		_detail_tween.tween_property(detail_panel, "offset_left", shown_left, 0.28)
+		_detail_tween.tween_property(detail_panel, "offset_right", shown_right, 0.28)
+	else:
+		_detail_tween.tween_property(detail_panel, "modulate:a", 0.0, 0.18)
+		_detail_tween.tween_property(detail_panel, "offset_left", hidden_left, 0.22)
+		_detail_tween.tween_property(detail_panel, "offset_right", hidden_right, 0.22)
+		_detail_tween.chain().tween_callback(func() -> void:
+			if not _detail_open:
+				detail_panel.visible = false
+				detail_panel.modulate.a = 1.0
+				detail_panel.offset_left = shown_left
+				detail_panel.offset_right = shown_right
+				_sync_map_margins()
+		)
 
 
 func _sync_map_margins() -> void:

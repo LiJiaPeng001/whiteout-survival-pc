@@ -5,7 +5,7 @@ signal building_selected(building_uid: String)
 
 const TILE := 2.0
 const MIN_DIST := 13.0
-const PAN_LIMIT := 0.42
+const PAN_LIMIT := 6.0
 const MAX_DIST := 19.0
 const DEFAULT_DIST := 17.5
 const PITCH_DEG := -46.0
@@ -20,6 +20,9 @@ var _dragging := false
 var _drag_from := Vector2.ZERO
 var _pivot_from := Vector3.ZERO
 var _rotating := false
+var _left_down := false
+var _left_dragged := false
+var _press_pos := Vector2.ZERO
 var _hovered_uid := ""
 var _weather_snow: GPUParticles3D
 var _weather_night := false
@@ -508,10 +511,31 @@ func _process(delta: float) -> void:
 
 
 func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
+	if event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		if mg.factor > 0.0:
+			zoom_center(mg.factor)
+		return
+	if event is InputEventPanGesture:
+		var pg := event as InputEventPanGesture
+		_pan_by_pixels(pg.delta * 18.0)
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			_try_pick(mb.position, viewport_size)
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_left_down = true
+				_left_dragged = false
+				_dragging = false
+				_rotating = false
+				_press_pos = mb.position
+				_drag_from = mb.position
+				_pivot_from = _pivot
+			else:
+				if _left_down and not _left_dragged:
+					_try_pick(mb.position, viewport_size)
+				_left_down = false
+				_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			if mb.pressed:
 				_dragging = true
@@ -526,6 +550,13 @@ func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
 			zoom_center(1.0 / 1.12)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		if _left_down:
+			if mm.position.distance_to(_press_pos) > 6.0:
+				_left_dragged = true
+				_dragging = true
+			if _left_dragged:
+				_pan_from_drag(mm.position)
+			return
 		if _dragging:
 			var delta_px: Vector2 = mm.position - _drag_from
 			if _rotating:
@@ -533,15 +564,34 @@ func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
 				_drag_from = mm.position
 				_apply_camera()
 			else:
-				var right := Vector3(cos(deg_to_rad(_yaw)), 0, -sin(deg_to_rad(_yaw)))
-				var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
-				var sens := _distance * 0.0025
-				_pivot = _pivot_from - right * delta_px.x * sens - forward * delta_px.y * sens
-				_pivot.x = clampf(_pivot.x, -PAN_LIMIT, PAN_LIMIT)
-				_pivot.z = clampf(_pivot.z, -PAN_LIMIT, PAN_LIMIT)
-				_apply_camera()
+				_pan_from_drag(mm.position)
 		else:
 			_hover_pick(mm.position, viewport_size)
+
+
+func _pan_from_drag(pos: Vector2) -> void:
+	var delta_px: Vector2 = pos - _drag_from
+	var right := Vector3(cos(deg_to_rad(_yaw)), 0, -sin(deg_to_rad(_yaw)))
+	var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
+	var sens := _distance * 0.0025
+	_pivot = _pivot_from - right * delta_px.x * sens - forward * delta_px.y * sens
+	_clamp_pivot()
+	_apply_camera()
+
+
+func _pan_by_pixels(delta_px: Vector2) -> void:
+	var right := Vector3(cos(deg_to_rad(_yaw)), 0, -sin(deg_to_rad(_yaw)))
+	var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
+	var sens := _distance * 0.0025
+	_pivot -= right * delta_px.x * sens + forward * delta_px.y * sens
+	_clamp_pivot()
+	_apply_camera()
+
+
+func _clamp_pivot() -> void:
+	_pivot.x = clampf(_pivot.x, -PAN_LIMIT, PAN_LIMIT)
+	_pivot.z = clampf(_pivot.z, -PAN_LIMIT, PAN_LIMIT)
+	_pivot.y = 0.0
 
 
 func _try_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:

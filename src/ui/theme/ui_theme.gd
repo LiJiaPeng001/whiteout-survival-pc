@@ -27,7 +27,7 @@ static func _build() -> Theme:
 	var theme := Theme.new()
 
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "Heiti SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC"])
+	font.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Hiragino Mincho ProN", "PingFang SC"])
 	theme.default_font = font
 	theme.default_font_size = 20
 
