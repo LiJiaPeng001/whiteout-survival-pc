@@ -398,7 +398,7 @@ static func _build_hearth(root: Node3D, name_zh: String) -> void:
 	var puff_root := Node3D.new()
 	puff_root.name = "SmokePuffs"
 	puff_root.position = Vector3(0.12, 4.85, 0.85)
-	_add_soft_plume(puff_root, 7, 0.62, 0.46, Color(0.80, 0.84, 0.90), 0.50)
+	_add_soft_plume(puff_root, 4, 0.28, 0.22, Color(0.80, 0.84, 0.90), 0.32)
 	root.add_child(puff_root)
 
 	var light := OmniLight3D.new()
@@ -479,7 +479,7 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
 	steam_puffs.position = Vector3(sx, 2.25, sz + 0.25)
-	_add_soft_plume(steam_puffs, 6, 0.50, 0.40, Color(0.96, 0.98, 1.0), 0.55)
+	_add_soft_plume(steam_puffs, 4, 0.26, 0.20, Color(0.96, 0.98, 1.0), 0.34)
 	root.add_child(steam_puffs)
 
 	# Chimney plume: soft light wisp, cool-gray so it reads on snow (not beads, not capsule).
@@ -509,7 +509,7 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var smoke_puffs := Node3D.new()
 	smoke_puffs.name = "SmokePuffs"
 	smoke_puffs.position = Vector3(0.55, 5.05, -0.35)
-	_add_soft_plume(smoke_puffs, 7, 0.58, 0.44, Color(0.86, 0.89, 0.94), 0.55)
+	_add_soft_plume(smoke_puffs, 4, 0.30, 0.22, Color(0.86, 0.89, 0.94), 0.34)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
@@ -809,7 +809,7 @@ static func _plume_particles(steam: bool) -> GPUParticles3D:
 	mat.color_ramp = gtex
 	p.process_material = mat
 	var draw := QuadMesh.new()
-	draw.size = Vector2(0.95, 1.25) if steam else Vector2(0.95, 1.15)
+	draw.size = Vector2(0.55, 0.72) if steam else Vector2(0.52, 0.68)
 	var dmat := StandardMaterial3D.new()
 	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

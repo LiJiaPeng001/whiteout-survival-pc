@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/main_menu/main_menu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu_bg.png" id="2_bg"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -11,7 +12,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,68 +20,126 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.058824, 0.105882, 0.176471, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Dim" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.05, 0.1, 0.16)
 
-[node name="Column" type="VBoxContainer" parent="Center"]
+[node name="LeftDock" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 64
+theme_override_constants/margin_top = 88
+theme_override_constants/margin_right = 64
+theme_override_constants/margin_bottom = 88
+
+[node name="Row" type="HBoxContainer" parent="LeftDock"]
 layout_mode = 2
-theme_override_constants/separation = 18
+
+[node name="MenuCard" type="PanelContainer" parent="LeftDock/Row"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="CardMargin" type="MarginContainer" parent="LeftDock/Row/MenuCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 26
+
+[node name="Column" type="VBoxContainer" parent="LeftDock/Row/MenuCard/CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
 alignment = 1
 
-[node name="Title" type="Label" parent="Center/Column"]
+[node name="Title" type="Label" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.701961, 0.360784, 1)
-theme_override_font_sizes/font_size = 72
+theme_override_colors/font_color = Color(0.97, 0.78, 0.42, 1)
+theme_override_font_sizes/font_size = 78
 text = "霜境"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Center/Column"]
+[node name="Subtitle" type="Label" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.623529, 0.701961, 0.784314, 1)
-text = "冰雪末日中的营地生存 · 单机版"
+theme_override_colors/font_color = Color(0.72, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 18
+text = "冰雪峡谷中的营地生存 · 单机版"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="Center/Column"]
-custom_minimum_size = Vector2(0, 24)
+[node name="TagLine" type="Label" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.64, 0.76, 1)
+theme_override_font_sizes/font_size = 14
+text = "守住暖核，活过寒冬"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
-[node name="ContinueButton" type="Button" parent="Center/Column"]
+[node name="ContinueButton" type="Button" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 56)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 text = "继续游戏"
 
-[node name="NewGameButton" type="Button" parent="Center/Column"]
+[node name="NewGameButton" type="Button" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 56)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 text = "新游戏"
 
-[node name="SettingsButton" type="Button" parent="Center/Column"]
+[node name="SettingsButton" type="Button" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 56)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 text = "设置"
 
-[node name="QuitButton" type="Button" parent="Center/Column"]
+[node name="QuitButton" type="Button" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 56)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 text = "退出"
 
-[node name="StatusLabel" type="Label" parent="Center/Column"]
+[node name="StatusLabel" type="Label" parent="LeftDock/Row/MenuCard/CardMargin/Column"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.623529, 0.701961, 0.784314, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.70, 0.80, 0.90, 1)
+theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="VersionLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -42.0
+offset_right = -24.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.55, 0.64, 0.76, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "Frosthold  ·  峡谷营地"
+horizontal_alignment = 2
 
 [node name="SettingsPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true

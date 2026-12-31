@@ -69,14 +69,14 @@ func _run() -> void:
 		cmap.zoom_center(10.0)
 		var world = cmap.get("_world")
 		if world != null:
-			expect(float(world.get("_distance")) >= 12.9 and float(world.get("_distance")) <= 13.1, "zoom near clamp %s" % str(world.get("_distance")))
+			expect(float(world.get("_distance")) >= 14.9 and float(world.get("_distance")) <= 15.1, "zoom near clamp %s" % str(world.get("_distance")))
 			cmap.zoom_center(0.01)
-			expect(float(world.get("_distance")) >= 18.9 and float(world.get("_distance")) <= 19.1, "zoom far clamp %s" % str(world.get("_distance")))
+			expect(float(world.get("_distance")) >= 26.9 and float(world.get("_distance")) <= 27.1, "zoom far clamp %s" % str(world.get("_distance")))
 			if world.has_method("_clamp_pivot"):
 				world.set("_pivot", Vector3(100, 0, 100))
 				world.call("_clamp_pivot")
 				var p: Vector3 = world.get("_pivot")
-				expect(absf(p.x) <= 6.01 and absf(p.z) <= 6.01, "pan clamp %s" % str(p))
+				expect(absf(p.x) <= 4.51 and absf(p.z) <= 4.51, "pan clamp %s" % str(p))
 			cmap.reset_view()
 
 	if city.has_method("_on_building_selected"):

@@ -86,9 +86,9 @@ grow_horizontal = 2
 
 [node name="TopMargin" type="MarginContainer" parent="TopBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 16
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 10
 
 [node name="TopColumn" type="VBoxContainer" parent="TopBar/TopMargin"]
@@ -145,7 +145,7 @@ text = "返回主菜单"
 [node name="ResourceBar" type="HBoxContainer" parent="TopBar/TopMargin/TopColumn"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 28
+theme_override_constants/separation = 18
 
 [node name="BottomBar" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -159,10 +159,10 @@ grow_vertical = 0
 
 [node name="BottomMargin" type="MarginContainer" parent="BottomBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 6
 
 [node name="BottomRow" type="HBoxContainer" parent="BottomBar/BottomMargin"]
 layout_mode = 2

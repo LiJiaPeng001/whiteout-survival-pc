@@ -192,7 +192,7 @@ func _setup_guide() -> void:
 	_guide_layer.add_child(_guide)
 	_guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_guide.offset_left = 24
+	_guide.offset_left = 28
 	_guide.offset_bottom = -130
 	_guide.offset_top = -130
 	_guide.finished.connect(_close_guide)
@@ -281,7 +281,7 @@ func _refresh_all() -> void:
 func _layout_top_bar() -> void:
 	# Keep day/time readable by moving action buttons onto their own row.
 	# ResourceBar stays resource-only so counts and storage stay trustworthy.
-	day_label.custom_minimum_size = Vector2(210, 0)
+	day_label.custom_minimum_size = Vector2(250, 0)
 	day_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	day_label.clip_text = false
 	var top_bar := get_node_or_null("TopBar") as Control
@@ -770,7 +770,7 @@ func _setup_quest_tracker() -> void:
 	_quest_tracker = PanelContainer.new()
 	_quest_tracker.name = "QuestTracker"
 	_quest_tracker.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_quest_tracker.offset_left = 16
+	_quest_tracker.offset_left = 28
 	_quest_tracker.offset_top = 166
 	_quest_tracker.offset_right = 330
 	_quest_tracker.offset_bottom = 300
