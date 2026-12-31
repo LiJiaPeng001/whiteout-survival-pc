@@ -614,7 +614,7 @@ func _bay(t: float, center: float, width: float, depth: float) -> float:
 
 func _rim_radius(t: float) -> float:
 	# Irregular bays/prows like the reference pit — rim stays outside town.
-	var r := 15.8
+	var r := 15.2
 	r += 1.35 * sin(t * 2.0 + 0.25)
 	r += 0.95 * sin(t * 3.0 - 0.85)
 	r += 0.55 * sin(t * 5.0 + 1.5)
@@ -627,10 +627,15 @@ func _rim_radius(t: float) -> float:
 	r += _bay(t, 1.35, 0.32, 1.35)
 	r += _bay(t, 3.20, 0.30, 1.25)
 	r += _bay(t, 5.55, 0.34, 1.15)
+	# Pull screen-left/right inward so dark rock enters the default frustum.
+	var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.90, 2.0))
+	var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.95, 2.0))
+	r -= 1.35 * left_arc
+	r -= 1.10 * right_arc
 	# Keep camera-near and opposite sides from collapsing inward over buildings.
-	r += 0.55 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-	r += 0.40 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
-	return maxf(r, 13.8)
+	r += 0.85 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+	r += 0.55 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
+	return maxf(r, 13.6)
 
 
 func _rim_top(t: float) -> float:
@@ -710,44 +715,59 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		var top := _rim_top(t)
 		var near_cam := exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
 		var opp_side := exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
-		var foot_out := 1.85 + 0.55 * near_cam + 0.40 * opp_side
-		var protrude := (_buttress(t, 0) * 0.55 + _rib(t, 0) * 0.70 + _buttress(t, 1) * 0.35)
-		var jag := 0.45 * sin(t * 3.2 + 0.2) + 0.28 * sin(t * 6.8 - 0.5) + 0.16 * sin(t * 11.5 + 0.7)
-		var notch := maxf(0.0, _shelf_push(t, 0) - 0.35) * 0.45
-		var notch2 := maxf(0.0, _shelf_push(t, 1) - 0.35) * 0.40
+		# Screen-left (~t 2.48) and screen-right (~t 5.60) at yaw 38 — force dark rock faces here.
+		var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.85, 2.0))
+		var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.90, 2.0))
+		var side_face := maxf(left_arc, right_arc)
+		var foot_out := 2.35 + 0.70 * near_cam + 0.45 * opp_side + 1.10 * side_face
+		var protrude := (_buttress(t, 0) * 0.85 + _rib(t, 0) * 1.05 + _buttress(t, 1) * 0.55)
+		protrude += 1.25 * side_face * (0.55 + 0.45 * sin(t * 7.0 + 1.1))
+		var jag := 0.70 * sin(t * 3.2 + 0.2) + 0.45 * sin(t * 6.8 - 0.5) + 0.28 * sin(t * 11.5 + 0.7)
+		jag += 0.55 * side_face * sin(t * 9.5 + 0.4)
+		var notch := maxf(0.0, _shelf_push(t, 0) - 0.20) * (0.70 + 0.55 * side_face)
+		var notch2 := maxf(0.0, _shelf_push(t, 1) - 0.20) * (0.65 + 0.50 * side_face)
 		var pts: Array[Vector3] = []
-		var y0 := 0.06 + 0.04 * sin(t * 5.0)
-		var y1 := 0.20 + 0.08 * sin(t * 2.8 + 0.4)
-		var y2 := 0.36 + 0.10 * sin(t * 4.6 - 0.3)
-		var y3 := 0.52 + 0.09 * sin(t * 3.5 + 0.8)
-		var y4 := 0.68 + 0.08 * sin(t * 6.2)
-		var y5 := 0.82 + 0.07 * sin(t * 4.0 + 0.5)
-		var y6 := 0.93 + 0.04 * sin(t * 7.0)
-		var wall0 := 0.85 + protrude * 0.35
-		pts.append(anchor + radial * (wall0 + foot_out) + Vector3(0, -0.40, 0))
-		pts.append(anchor + radial * (wall0 + 0.55 + jag * 0.20) + Vector3(0, top * y0, 0))
-		pts.append(anchor + radial * (wall0 + 0.15 + jag * 0.35 + protrude * 0.15) + Vector3(0, top * y1, 0))
-		pts.append(anchor + radial * (wall0 - notch * 0.40 + jag * 0.10) + Vector3(0, top * y1 + 0.05, 0))
-		pts.append(anchor + radial * (wall0 - notch * 0.55) + Vector3(0, top * y2, 0))
-		pts.append(anchor + radial * (wall0 + 0.40 + jag * 0.25 + protrude * 0.20) + Vector3(0, top * y2 + 0.08, 0))
-		pts.append(anchor + radial * (wall0 + 0.10 + jag * 0.15) + Vector3(0, top * y3, 0))
-		pts.append(anchor + radial * (wall0 - notch2 * 0.35) + Vector3(0, top * y3 + 0.05, 0))
-		pts.append(anchor + radial * (wall0 - notch2 * 0.50 + jag * 0.08) + Vector3(0, top * y4, 0))
-		pts.append(anchor + radial * (wall0 + 0.35 + protrude * 0.18 + jag * 0.20) + Vector3(0, top * y4 + 0.06, 0))
-		pts.append(anchor + radial * (wall0 + 0.05 + jag * 0.12) + Vector3(0, top * y5, 0))
-		pts.append(anchor + radial * (wall0 + 0.20 + jag * 0.30) + Vector3(0, top * y6, 0))
-		var lip_j := 0.15 + 0.22 * maxf(0.0, sin(t * 4.0 + 0.15)) + 0.12 * maxf(0.0, sin(t * 9.0 - 0.6))
-		pts.append(anchor + radial * (0.25 + jag * 0.22) + Vector3(0, top + lip_j * 0.08, 0))
-		pts.append(anchor + radial * (0.85 + jag * 0.35 + lip_j * 0.20) + Vector3(0, top + lip_j * 0.55, 0))
-		pts.append(anchor + radial * (0.45 + jag * 0.15) + Vector3(0, top + lip_j * 0.20, 0))
+		# Keep mid-wall radial nearly constant so the inner face reads as a steep cliff, not a pale slope.
+		var y0 := 0.05 + 0.03 * sin(t * 5.0)
+		var y1 := 0.16 + 0.05 * sin(t * 2.8 + 0.4)
+		var y2 := 0.30 + 0.06 * sin(t * 4.6 - 0.3)
+		var y3 := 0.46 + 0.06 * sin(t * 3.5 + 0.8)
+		var y4 := 0.62 + 0.05 * sin(t * 6.2)
+		var y5 := 0.78 + 0.05 * sin(t * 4.0 + 0.5)
+		var y6 := 0.90 + 0.03 * sin(t * 7.0)
+		var wall0 := 1.35 + protrude * 0.55 + 0.85 * side_face
+		# Extra height on left/right so camera sees rock, not only snow lip.
+		top += 2.4 * side_face
+		pts.append(anchor + radial * (wall0 + foot_out) + Vector3(0, -0.55, 0))
+		pts.append(anchor + radial * (wall0 + 0.25 + jag * 0.35) + Vector3(0, top * y0, 0))
+		pts.append(anchor + radial * (wall0 + 0.05 + jag * 0.55 + protrude * 0.20) + Vector3(0, top * y1, 0))
+		pts.append(anchor + radial * (wall0 - notch * 0.55 + jag * 0.20) + Vector3(0, top * y1 + 0.08, 0))
+		pts.append(anchor + radial * (wall0 - notch * 0.85 + jag * 0.10) + Vector3(0, top * y2, 0))
+		pts.append(anchor + radial * (wall0 + 0.55 + jag * 0.40 + protrude * 0.30) + Vector3(0, top * y2 + 0.10, 0))
+		pts.append(anchor + radial * (wall0 + 0.08 + jag * 0.25) + Vector3(0, top * y3, 0))
+		pts.append(anchor + radial * (wall0 - notch2 * 0.55 + jag * 0.15) + Vector3(0, top * y3 + 0.08, 0))
+		pts.append(anchor + radial * (wall0 - notch2 * 0.75 + jag * 0.12) + Vector3(0, top * y4, 0))
+		pts.append(anchor + radial * (wall0 + 0.50 + protrude * 0.28 + jag * 0.35) + Vector3(0, top * y4 + 0.08, 0))
+		pts.append(anchor + radial * (wall0 + 0.12 + jag * 0.22) + Vector3(0, top * y5, 0))
+		pts.append(anchor + radial * (wall0 + 0.30 + jag * 0.45) + Vector3(0, top * y6, 0))
+		var lip_j := 0.28 + 0.35 * maxf(0.0, sin(t * 4.0 + 0.15)) + 0.22 * maxf(0.0, sin(t * 9.0 - 0.6))
+		lip_j += 0.40 * side_face
+		# Broken lip: stay near wall0 so snow does not form a long pale slope into the pit.
+		pts.append(anchor + radial * (wall0 - 0.55 + jag * 0.30) + Vector3(0, top + lip_j * 0.05, 0))
+		pts.append(anchor + radial * (wall0 + 0.15 + jag * 0.55 + lip_j * 0.25) + Vector3(0, top + lip_j * 0.65, 0))
+		pts.append(anchor + radial * (wall0 - 0.20 + jag * 0.20) + Vector3(0, top + lip_j * 0.18, 0))
 		rings.append(pts)
-		var thick := 1.05 + 0.40 * sin(t * 2.4 + 0.3) + 0.22 * sin(t * 5.8)
-		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, lip_j * 0.20, 0) + radial * 0.45
-		var cap_h := 0.38 + 0.18 * sin(t * 3.0 + 0.2) + 0.12 * sin(t * 7.2)
+		var thick := 0.55 + 0.22 * sin(t * 2.4 + 0.3) + 0.12 * sin(t * 5.8)
+		# Keep snow cap short on left/right so rock face stays visible.
+		thick *= 1.0 - 0.92 * side_face
+		if side_face > 0.35:
+			thick = 0.08
+		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, lip_j * 0.15, 0) + radial * 0.20
+		var cap_h := 0.28 + 0.14 * sin(t * 3.0 + 0.2) + 0.10 * sin(t * 7.2)
 		outer_top.append(snow_lip + radial * thick + Vector3(0, cap_h, 0))
-		var inward := 0.015 + 0.015 * sin(t * 3.2)
-		lip_drop.append(snow_lip - radial * inward + Vector3(0, 0.03 + 0.02 * sin(t * 5.0), 0))
-		cap_under.append(snow_lip + radial * thick + Vector3(0, cap_h - 0.45, 0))
+		var inward := 0.04 + 0.03 * sin(t * 3.2)
+		lip_drop.append(snow_lip - radial * inward + Vector3(0, 0.02 + 0.02 * sin(t * 5.0), 0))
+		cap_under.append(snow_lip + radial * thick + Vector3(0, cap_h - 0.35, 0))
 	for i in steps:
 		var j := (i + 1) % steps
 		var a: Array = rings[i]
@@ -799,58 +819,189 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 
 
 func _add_rim_rock_masses(parent: Node3D, rock: Material, snow: Material) -> void:
-	# Broken rock juts on the OUTER crest only — never into the foreground camera cone.
-	var n := 36
-	for i in n:
-		var t := float(i) / float(n) * TAU + 0.11
-		var skip := sin(t * 9.1 + 1.3) * 43758.5453
-		skip = skip - floorf(skip)
-		if skip < 0.34:
-			continue
-		# Skip camera-near and opposite near arcs so chunks do not fill the lower frame.
+	# Irregular faceted outcrops on the outer crest — especially left/right screen rims.
+	# No BoxMesh crates: each chunk is a jittered polyhedron via SurfaceTool.
+	var seeds: Array[float] = []
+	for i in 48:
+		seeds.append(float(i) / 48.0 * TAU + 0.07)
+	for t in seeds:
+		var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.95, 2.0))
+		var right_arc := exp(-pow(_ang_diff(t, 5.60) / 1.00, 2.0))
+		var side_face := maxf(left_arc, right_arc)
 		var near_cam := exp(-pow(_ang_diff(t, 0.35) / 1.05, 2.0))
 		var opp_side := exp(-pow(_ang_diff(t, 3.90) / 1.10, 2.0))
-		if near_cam > 0.22 or opp_side > 0.22:
+		# Prefer left/right; skip bottom camera cone and sparse-fill elsewhere.
+		var keep := side_face > 0.18
+		if not keep:
+			var skip := sin(t * 9.1 + 1.3) * 43758.5453
+			skip = skip - floorf(skip)
+			if skip < 0.62 or near_cam > 0.20 or opp_side > 0.22:
+				continue
+		elif near_cam > 0.35:
 			continue
 		var anchor := _rim_anchor(t)
 		var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
 		var tangent := Vector3(-radial.z, 0.0, radial.x)
-		var top := _rim_top(t)
-		# Sit on/outward of the crest, high enough to read as lip rock not a foreground slab.
-		var out := 1.35 + 1.40 * skip
-		var up := top - 0.35 - 0.90 * skip
+		var top := _rim_top(t) + 2.0 * side_face
+		var out := 1.55 + 1.10 * side_face + 0.55 * sin(t * 5.0)
+		var up := top - 1.10 - 1.40 * (1.0 - side_face) * 0.35
 		var pos := anchor + radial * out + Vector3(0, up, 0)
-		if Vector2(pos.x, pos.z).length() < 15.5:
-			pos = anchor + radial * (out + 1.6) + Vector3(0, up, 0)
-		var sx := 0.95 + 1.15 * sin(t * 5.3 + 0.4) * sin(t * 5.3 + 0.4)
-		var sy := 1.10 + 1.55 * absf(sin(t * 3.7 - 0.2))
-		var sz := 0.80 + 1.00 * absf(cos(t * 4.1 + 0.6))
-		var chunk := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(maxf(sx, 0.65), maxf(sy, 0.85), maxf(sz, 0.55))
-		chunk.mesh = box
-		chunk.material_override = rock
-		chunk.position = pos
-		chunk.rotation = Vector3(0.18 * sin(t * 2.5), t + 0.4 * sin(t * 3.0), 0.22 * cos(t * 2.1))
-		parent.add_child(chunk)
-		if skip > 0.55:
-			var cap := MeshInstance3D.new()
-			var cbox := BoxMesh.new()
-			cbox.size = Vector3(box.size.x * 0.85, 0.26 + 0.16 * skip, box.size.z * 0.80)
-			cap.mesh = cbox
-			cap.material_override = snow
-			cap.position = pos + Vector3(0, box.size.y * 0.48, 0) + radial * 0.05
-			cap.rotation.y = chunk.rotation.y
-			parent.add_child(cap)
-		if skip > 0.72:
-			var jut := MeshInstance3D.new()
-			var jbox := BoxMesh.new()
-			jbox.size = Vector3(0.6 + skip * 0.45, 0.8 + skip * 0.7, 0.5 + skip * 0.35)
-			jut.mesh = jbox
-			jut.material_override = rock
-			jut.position = pos + radial * (0.55 + skip * 0.35) + tangent * (0.25 * sin(t * 8.0)) + Vector3(0, -0.25, 0)
-			jut.rotation.y = t * 1.3
-			parent.add_child(jut)
+		if Vector2(pos.x, pos.z).length() < 15.8:
+			pos = anchor + radial * (out + 1.4) + Vector3(0, up, 0)
+		var scale := 1.15 + 1.35 * side_face
+		_add_irregular_rock(parent, rock, snow, pos, radial, tangent, t, scale, side_face > 0.25)
+
+
+func _add_irregular_rock(parent: Node3D, rock: Material, snow: Material, pos: Vector3, radial: Vector3, tangent: Vector3, t: float, scale: float, with_snow: bool) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	# Faceted blob: base ring + mid ring + peak, jittered so it never reads as a box.
+	var base: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	var n := 6
+	for i in n:
+		var a := float(i) / float(n) * TAU
+		var jx := 0.55 + 0.45 * absf(sin(t * 4.3 + a * 2.1 + float(i)))
+		var jz := 0.45 + 0.40 * absf(cos(t * 3.7 - a * 1.7 + float(i) * 0.7))
+		var jy := 0.15 * sin(t * 6.0 + float(i))
+		var offset := (radial * cos(a) * jx + tangent * sin(a) * jz) * scale
+		base.append(pos + offset + Vector3(0, -0.35 * scale + jy, 0) - radial * 0.15 * scale)
+		var mx := 0.70 + 0.50 * absf(sin(t * 5.1 + a * 3.0))
+		var mz := 0.55 + 0.45 * absf(cos(t * 4.4 + a * 2.4))
+		var my := (0.85 + 0.75 * absf(sin(t * 2.9 + float(i)))) * scale
+		mid.append(pos + (radial * cos(a + 0.2) * mx + tangent * sin(a + 0.2) * mz) * scale * 0.85 + Vector3(0, my, 0) + radial * 0.20 * scale)
+	var peak := pos + radial * (0.35 * scale) + Vector3(0, (1.55 + 0.85 * absf(sin(t * 3.3))) * scale, 0) + tangent * (0.15 * sin(t * 8.0) * scale)
+	for i in n:
+		var j := (i + 1) % n
+		# base sides
+		st.add_vertex(base[i])
+		st.add_vertex(mid[i])
+		st.add_vertex(mid[j])
+		st.add_vertex(base[i])
+		st.add_vertex(mid[j])
+		st.add_vertex(base[j])
+		# to peak
+		st.add_vertex(mid[i])
+		st.add_vertex(peak)
+		st.add_vertex(mid[j])
+	# bottom cap
+	var bottom := pos - radial * 0.1 * scale + Vector3(0, -0.55 * scale, 0)
+	for i in n:
+		var j := (i + 1) % n
+		st.add_vertex(bottom)
+		st.add_vertex(base[j])
+		st.add_vertex(base[i])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = rock
+	parent.add_child(mi)
+	if with_snow:
+		var cap := MeshInstance3D.new()
+		var st2 := SurfaceTool.new()
+		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st2.set_smooth_group(-1)
+		var snow_peak := peak + Vector3(0, 0.12 * scale, 0)
+		for i in n:
+			var j := (i + 1) % n
+			var a := mid[i] + Vector3(0, 0.08 * scale, 0) - radial * 0.05
+			var b := mid[j] + Vector3(0, 0.08 * scale, 0) - radial * 0.05
+			st2.add_vertex(a)
+			st2.add_vertex(snow_peak)
+			st2.add_vertex(b)
+		st2.generate_normals()
+		cap.mesh = st2.commit()
+		cap.material_override = snow
+		parent.add_child(cap)
+
+
+func _add_facing_cliff_walls(parent: Node3D, rock: Material, snow: Material) -> void:
+	# Tall inward-facing irregular rock walls on screen-left, screen-right, and fishing-back.
+	var arcs: Array = [
+		{"c": 2.48, "w": 0.95, "name": "LeftCliff"},
+		{"c": 5.60, "w": 0.95, "name": "RightCliff"},
+		{"c": 4.72, "w": 0.70, "name": "FishCliff"},
+	]
+	for arc in arcs:
+		var center: float = arc["c"]
+		var width: float = arc["w"]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(-1)
+		var snow_st := SurfaceTool.new()
+		snow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cols := 18
+		var rows := 8
+		var grid: Array = []
+		for i in cols + 1:
+			var u := float(i) / float(cols)
+			var t := center + (u - 0.5) * width * 2.0
+			var anchor := _rim_anchor(t)
+			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+			var tangent := Vector3(-radial.z, 0.0, radial.x)
+			var top := _rim_top(t) + 5.5
+			var base_r := 0.35 + 0.85 * absf(sin(t * 5.0 + u * 8.0))
+			var col: Array[Vector3] = []
+			for j in rows + 1:
+				var v := float(j) / float(rows)
+				var y := -0.6 + top * (0.08 + 0.92 * v)
+				var shelf := 0.0
+				if j == 3 or j == 6:
+					shelf = 0.55 + 0.35 * absf(sin(t * 7.0 + float(j)))
+				elif j == 4 or j == 5:
+					shelf = -0.35 * absf(cos(t * 6.0 + float(j)))
+				var jag := 0.65 * sin(t * 4.5 + float(j) * 1.3) + 0.40 * sin(u * 20.0 + float(j))
+				var out := base_r + jag * 0.45 + shelf
+				var p := anchor + radial * out + tangent * (0.15 * sin(t * 9.0 + float(j))) + Vector3(0, y, 0)
+				if Vector2(p.x, p.z).length() < 14.2:
+					p = anchor + radial * (out + 1.8) + Vector3(0, y, 0)
+				col.append(p)
+			grid.append(col)
+		for i in cols:
+			for j in rows:
+				var a: Vector3 = grid[i][j]
+				var b: Vector3 = grid[i + 1][j]
+				var c: Vector3 = grid[i + 1][j + 1]
+				var d: Vector3 = grid[i][j + 1]
+				st.add_vertex(a)
+				st.add_vertex(d)
+				st.add_vertex(c)
+				st.add_vertex(a)
+				st.add_vertex(c)
+				st.add_vertex(b)
+				if j >= rows - 1:
+					var up := Vector3(0, 0.35 + 0.20 * absf(sin(float(i) * 1.7)), 0)
+					var rad_a := Vector3(a.x, 0, a.z).normalized()
+					var rad_b := Vector3(b.x, 0, b.z).normalized()
+					var a2 := a + up + rad_a * 0.65
+					var b2 := b + up + rad_b * 0.65
+					var d2 := d + up * 0.4 + rad_a * 0.25
+					var c2 := c + up * 0.4 + rad_b * 0.25
+					snow_st.add_vertex(d)
+					snow_st.add_vertex(d2)
+					snow_st.add_vertex(c2)
+					snow_st.add_vertex(d)
+					snow_st.add_vertex(c2)
+					snow_st.add_vertex(c)
+					snow_st.add_vertex(d2)
+					snow_st.add_vertex(a2)
+					snow_st.add_vertex(b2)
+					snow_st.add_vertex(d2)
+					snow_st.add_vertex(b2)
+					snow_st.add_vertex(c2)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = str(arc["name"])
+		mi.mesh = st.commit()
+		mi.material_override = rock
+		parent.add_child(mi)
+		snow_st.generate_normals()
+		var sm := MeshInstance3D.new()
+		sm.name = str(arc["name"]) + "Snow"
+		sm.mesh = snow_st.commit()
+		sm.material_override = snow
+		parent.add_child(sm)
 
 
 func _rebuild_canyon() -> void:
@@ -871,6 +1022,7 @@ func _rebuild_canyon() -> void:
 	snow_mat.set_shader_parameter("snow_warm", Color(0.74, 0.75, 0.84))
 
 	_add_canyon_cliff(canyon, rock_mat, snow_cap)
+	_add_facing_cliff_walls(canyon, rock_mat, snow_cap)
 
 	# Outer snow is the plateau the canyon is cut into, almost level with the rim.
 	var ost := SurfaceTool.new()
@@ -886,14 +1038,17 @@ func _rebuild_canyon() -> void:
 			var t := float(i) / float(outer_steps) * TAU
 			var anchor := _rim_anchor(t)
 			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
-			var thick := 2.4 + 0.70 * sin(t * 2.6 + 0.3) + 0.35 * sin(t * 6.2)
-			thick += 2.0 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-			thick += 1.2 * exp(-pow(_ang_diff(t, 2.0) / 0.85, 2.0))
+			var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.90, 2.0))
+			var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.95, 2.0))
+			var side_face := maxf(left_arc, right_arc)
+			var thick := 3.8 + 0.70 * sin(t * 2.6 + 0.3) + 0.35 * sin(t * 6.2)
+			thick += 2.4 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+			thick += 4.5 * side_face
 			thick += 1.0 * exp(-pow(_ang_diff(t, 4.5) / 0.90, 2.0))
-			var lip := anchor + radial * (0.90 + 0.25 * sin(t * 8.0))
+			var lip := anchor + radial * (2.20 + 0.35 * sin(t * 8.0) + 1.80 * side_face)
 			var p := lip + radial * (thick + float(rr))
-			var h := _rim_top(t) - 4.6 - 0.12 * float(rr) - 2.0 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-			h -= 1.2 * exp(-pow(_ang_diff(t, 2.0) / 0.85, 2.0))
+			var h := _rim_top(t) - 5.8 - 0.22 * float(rr) - 2.2 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+			h -= 6.5 * side_face
 			h += 0.35 * sin(p.x * 0.14 + 0.4) * cos(p.z * 0.12) * clampf(float(rr) / 8.0, 0.0, 1.0)
 			h += 0.20 * sin(p.x * 0.30 - p.z * 0.20) * clampf(float(rr) / 10.0, 0.0, 1.0)
 			ring.append(Vector3(p.x, h, p.z))

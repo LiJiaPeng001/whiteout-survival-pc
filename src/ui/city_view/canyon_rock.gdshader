@@ -47,12 +47,15 @@ void fragment() {
 	col = mix(col, rock_dark * 0.55, vcrack * 0.70);
 	float facet = 0.68 + 0.38 * abs(n.x) + 0.26 * abs(n.z) + 0.08 * n.y;
 	col *= facet;
-	float up = smoothstep(0.78, 0.96, n.y);
-	float snow = up * (0.50 + 0.50 * noise(vec2(along * 0.45, world_pos.y * 0.35)));
-	snow *= smoothstep(3.0, 9.0, world_pos.y);
-	col = mix(col, snow_col, clamp(snow, 0.0, 1.0) * 0.82);
+	float up = smoothstep(0.82, 0.98, n.y);
+	float snow = up * (0.40 + 0.45 * noise(vec2(along * 0.45, world_pos.y * 0.35)));
+	snow *= smoothstep(4.0, 11.0, world_pos.y);
+	// Keep near-vertical faces dark rock; snow only on ledges/tops.
+	float vertical = 1.0 - smoothstep(0.15, 0.55, abs(n.y));
+	col = mix(col, rock_dark * 0.85, vertical * 0.35);
+	col = mix(col, snow_col, clamp(snow, 0.0, 1.0) * 0.70);
 	ALBEDO = col;
-	EMISSION = col * 0.12;
+	EMISSION = col * 0.10;
 	ROUGHNESS = 0.96;
 }
 
