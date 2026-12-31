@@ -444,5 +444,36 @@
   "sweep": {
     "daily_limit": 5,
     "reward_ratio": 0.5
+  },
+  "gear": {
+    "max_level": 10,
+    "slots": [
+      {
+        "id": "weapon",
+        "name_zh": "兵刃",
+        "stat": "attack",
+        "bonus_per_level": 0.04
+      },
+      {
+        "id": "armor",
+        "name_zh": "甲胄",
+        "stat": "defense",
+        "bonus_per_level": 0.04
+      },
+      {
+        "id": "charm",
+        "name_zh": "护符",
+        "stat": "hp",
+        "bonus_per_level": 0.05
+      }
+    ],
+    "upgrade_cost": {
+      "metal": 12,
+      "wood": 18,
+      "food": 10
+    },
+    "cost_growth": 1.35,
+    "expedition_attack_per_level": 0.005,
+    "expedition_defense_per_level": 0.005
   }
 }

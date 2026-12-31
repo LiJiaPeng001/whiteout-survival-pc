@@ -1,0 +1,13 @@
+{
+  "_comment": "Daily attendance rewards. Original single-player login loop; 7-day repeating streak.",
+  "cycle_days": 7,
+  "rewards": [
+    { "day": 1, "food": 80, "wood": 80 },
+    { "day": 2, "food": 100, "wood": 60, "fuel": 40 },
+    { "day": 3, "hero_xp": 60, "metal": 30 },
+    { "day": 4, "food": 120, "wood": 120, "tickets": 1 },
+    { "day": 5, "fuel": 80, "metal": 40, "hero_xp": 80 },
+    { "day": 6, "food": 150, "wood": 150, "metal": 50 },
+    { "day": 7, "tickets": 2, "hero_xp": 120, "metal": 60, "food": 100 }
+  ]
+}

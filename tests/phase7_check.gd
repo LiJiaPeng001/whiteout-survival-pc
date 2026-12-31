@@ -142,4 +142,4 @@ func _run() -> void:
 	expect(GameSession.save_game(), "save succeeds")
 	var data := SaveManager.read_save()
 	expect(data.has("beacon"), "save has beacon")
-	expect(int(data.get("save_version", 0)) >= 3, "save version >= 3")
+	expect(int(data.get("save_version", 0)) >= 4, "save version >= 4")

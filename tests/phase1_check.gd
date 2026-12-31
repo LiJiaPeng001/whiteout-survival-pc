@@ -110,7 +110,7 @@ func _run_fresh() -> void:
 	GameSession.resources["wood"] = 333.0
 	expect(GameSession.save_game(), "manual save succeeds")
 	var saved := SaveManager.read_save()
-	expect(int(saved.get("save_version", 0)) == 3, "save has version 3")
+	expect(int(saved.get("save_version", 0)) == 4, "save has version 4")
 	print("PHASE1_CHECK save path: %s" % SaveManager.get_save_location())
 
 	# Return to menu, then continue, within the same process.

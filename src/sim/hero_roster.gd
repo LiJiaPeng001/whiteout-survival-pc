@@ -90,10 +90,12 @@ func from_dict(data: Dictionary) -> void:
 			if not _defs_by_id.has(str(hid)) or typeof(saved_owned[hid]) != TYPE_DICTIONARY:
 				continue
 			var h: Dictionary = saved_owned[hid]
+			var gear_raw: Variant = h.get("gear", {})
 			owned[str(hid)] = {
 				"level": clampi(int(h.get("level", 1)), 1, max_level()),
 				"stars": clampi(int(h.get("stars", 1)), 1, max_stars()),
 				"shards": maxi(0, int(h.get("shards", 0))),
+				"gear": _normalize_gear(gear_raw),
 			}
 	loose_shards.clear()
 	var saved_loose: Variant = data.get("loose_shards", {})
@@ -225,10 +227,17 @@ func level_cap_for_stars(stars: int) -> int:
 func stats_for(hero_id: String, level: int, stars: int) -> Dictionary:
 	var def := get_def(hero_id)
 	var mult := (1.0 + _prog("level_stat_growth", 0.08) * float(level - 1)) * (1.0 + _prog("star_stat_growth", 0.15) * float(stars - 1))
+	var hp := float(def.get("base_hp", 100)) * mult
+	var attack := float(def.get("base_attack", 10)) * mult
+	var defense := float(def.get("base_defense", 5)) * mult
+	if is_owned(hero_id):
+		hp *= 1.0 + gear_stat_bonus(hero_id, "hp")
+		attack *= 1.0 + gear_stat_bonus(hero_id, "attack")
+		defense *= 1.0 + gear_stat_bonus(hero_id, "defense")
 	return {
-		"hp": float(def.get("base_hp", 100)) * mult,
-		"attack": float(def.get("base_attack", 10)) * mult,
-		"defense": float(def.get("base_defense", 5)) * mult,
+		"hp": hp,
+		"attack": attack,
+		"defense": defense,
 	}
 
 
@@ -248,11 +257,127 @@ func power_of(hero_id: String) -> int:
 func _grant_hero(hero_id: String) -> void:
 	if not _defs_by_id.has(hero_id) or owned.has(hero_id):
 		return
-	owned[hero_id] = {"level": 1, "stars": 1, "shards": int(loose_shards.get(hero_id, 0))}
+	owned[hero_id] = {"level": 1, "stars": 1, "shards": int(loose_shards.get(hero_id, 0)), "gear": _empty_gear()}
 	loose_shards.erase(hero_id)
 
 
 # ---------------------------------------------------------------- development
+
+
+func _gear_cfg() -> Dictionary:
+	var g: Variant = cfg.get("gear", {})
+	return g if typeof(g) == TYPE_DICTIONARY else {}
+
+
+func _empty_gear() -> Dictionary:
+	var out := {}
+	for slot in _gear_cfg().get("slots", []):
+		if typeof(slot) == TYPE_DICTIONARY:
+			out[str(slot.get("id", ""))] = 0
+	if out.is_empty():
+		out = {"weapon": 0, "armor": 0, "charm": 0}
+	return out
+
+
+func _normalize_gear(raw: Variant) -> Dictionary:
+	var out := _empty_gear()
+	var max_lv := int(_gear_cfg().get("max_level", 10))
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for sid in out.keys():
+		out[sid] = clampi(int(raw.get(sid, 0)), 0, max_lv)
+	return out
+
+
+func get_gear(hero_id: String) -> Dictionary:
+	if not owned.has(hero_id):
+		return _empty_gear()
+	var h: Dictionary = owned[hero_id]
+	return _normalize_gear(h.get("gear", {}))
+
+
+func get_gear_level(hero_id: String, slot_id: String) -> int:
+	return int(get_gear(hero_id).get(slot_id, 0))
+
+
+func gear_slot_def(slot_id: String) -> Dictionary:
+	for slot in _gear_cfg().get("slots", []):
+		if typeof(slot) == TYPE_DICTIONARY and str(slot.get("id", "")) == slot_id:
+			return slot
+	return {}
+
+
+func gear_stat_bonus(hero_id: String, stat: String) -> float:
+	var total := 0.0
+	var gear := get_gear(hero_id)
+	for slot in _gear_cfg().get("slots", []):
+		if typeof(slot) != TYPE_DICTIONARY:
+			continue
+		if str(slot.get("stat", "")) != stat:
+			continue
+		var lv := int(gear.get(str(slot.get("id", "")), 0))
+		total += float(slot.get("bonus_per_level", 0.04)) * float(lv)
+	return total
+
+
+func total_gear_levels(hero_id: String) -> int:
+	var total := 0
+	var gear := get_gear(hero_id)
+	for sid in gear:
+		total += int(gear[sid])
+	return total
+
+
+func gear_upgrade_cost(hero_id: String, slot_id: String) -> Dictionary:
+	var lv := get_gear_level(hero_id, slot_id)
+	var base: Dictionary = _gear_cfg().get("upgrade_cost", {}) if typeof(_gear_cfg().get("upgrade_cost", {})) == TYPE_DICTIONARY else {}
+	var growth := float(_gear_cfg().get("cost_growth", 1.35))
+	var mult := pow(growth, float(lv))
+	var out := {}
+	for rid in base:
+		out[str(rid)] = float(base[rid]) * mult
+	return out
+
+
+func can_upgrade_gear(hero_id: String, slot_id: String, resources: Dictionary) -> Dictionary:
+	var result := {"ok": false, "reason": ""}
+	if not is_owned(hero_id):
+		result.reason = "尚未拥有该英雄"
+		return result
+	var slot := gear_slot_def(slot_id)
+	if slot.is_empty():
+		result.reason = "未知装备栏"
+		return result
+	var max_lv := int(_gear_cfg().get("max_level", 10))
+	if get_gear_level(hero_id, slot_id) >= max_lv:
+		result.reason = "装备已满级"
+		return result
+	var cost := gear_upgrade_cost(hero_id, slot_id)
+	for rid in cost:
+		if float(resources.get(rid, 0.0)) + 0.001 < float(cost[rid]):
+			result.reason = "资源不足"
+			return result
+	result.ok = true
+	return result
+
+
+func upgrade_gear(hero_id: String, slot_id: String, resources: Dictionary) -> bool:
+	var gate := can_upgrade_gear(hero_id, slot_id, resources)
+	if not bool(gate.get("ok", false)):
+		log_message.emit(str(gate.get("reason", "无法强化装备")))
+		return false
+	var cost := gear_upgrade_cost(hero_id, slot_id)
+	for rid in cost:
+		resources[rid] = float(resources.get(rid, 0.0)) - float(cost[rid])
+	var gear := get_gear(hero_id)
+	gear[slot_id] = int(gear.get(slot_id, 0)) + 1
+	var h: Dictionary = owned[hero_id]
+	h["gear"] = gear
+	owned[hero_id] = h
+	var slot := gear_slot_def(slot_id)
+	log_message.emit("%s 的%s强化至 %d 级" % [hero_name(hero_id), str(slot.get("name_zh", slot_id)), int(gear[slot_id])])
+	changed.emit()
+	return true
 
 func level_up_cost(hero_id: String) -> int:
 	var level := get_level(hero_id)

@@ -315,6 +315,15 @@ func hero_bonuses(heroes: HeroRoster, hero_ids: Array = []) -> Dictionary:
 					bonuses.gather_speed += power
 				"wound_reduce":
 					bonuses.wound_reduce += power
+	# Hero gear slightly boosts expedition troops.
+	for hid in source:
+		var gid := str(hid)
+		if gid.is_empty() or heroes == null or not heroes.is_owned(gid):
+			continue
+		var gcfg: Dictionary = heroes.cfg.get("gear", {}) if typeof(heroes.cfg.get("gear", {})) == TYPE_DICTIONARY else {}
+		var levels := heroes.total_gear_levels(gid)
+		bonuses.attack_mult += float(gcfg.get("expedition_attack_per_level", 0.005)) * float(levels)
+		bonuses.defense_mult += float(gcfg.get("expedition_defense_per_level", 0.005)) * float(levels)
 	if GameSession.research != null:
 		bonuses.attack_mult += GameSession.research.bonus("troop_attack")
 		bonuses.defense_mult += GameSession.research.bonus("troop_defense")

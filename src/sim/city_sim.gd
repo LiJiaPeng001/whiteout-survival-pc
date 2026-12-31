@@ -24,6 +24,7 @@ var weather_id: String = "clear"
 var blizzard_remaining: float = 0.0
 var next_blizzard_at: float = 0.0
 var build_queue_uid: String = ""
+var build_queue: Array = []
 var notices: PackedStringArray = []
 var morale: float = 70.0
 
@@ -48,6 +49,7 @@ func setup_new_game() -> void:
 	var first_day := float(_weather_cfg.get("blizzard_first_day", 1.2))
 	next_blizzard_at = first_day * GameClock.SECONDS_PER_DAY
 	build_queue_uid = ""
+	build_queue.clear()
 	notices.clear()
 	_next_survivor_serial = 1
 	_name_index = 0
@@ -98,7 +100,16 @@ func from_dict(data: Dictionary) -> void:
 	weather_id = str(data.get("weather_id", "clear"))
 	blizzard_remaining = maxf(0.0, float(data.get("blizzard_remaining", 0.0)))
 	next_blizzard_at = float(data.get("next_blizzard_at", GameClock.SECONDS_PER_DAY * 1.2))
-	build_queue_uid = str(data.get("build_queue_uid", ""))
+	build_queue.clear()
+	var saved_queue: Variant = data.get("build_queue", [])
+	if typeof(saved_queue) == TYPE_ARRAY and not (saved_queue as Array).is_empty():
+		for item in saved_queue:
+			var uid := str(item)
+			if not uid.is_empty() and not build_queue.has(uid):
+				build_queue.append(uid)
+	elif not str(data.get("build_queue_uid", "")).is_empty():
+		build_queue.append(str(data.get("build_queue_uid", "")))
+	_sync_build_queue_uid()
 	_next_survivor_serial = int(data.get("next_survivor_serial", survivors.size() + 1))
 	_name_index = int(data.get("name_index", survivors.size()))
 	resource_rates = _zero_rates()
@@ -119,6 +130,7 @@ func to_dict() -> Dictionary:
 		"blizzard_remaining": blizzard_remaining,
 		"next_blizzard_at": next_blizzard_at,
 		"build_queue_uid": build_queue_uid,
+		"build_queue": build_queue.duplicate(),
 		"next_survivor_serial": _next_survivor_serial,
 		"name_index": _name_index,
 	}
@@ -260,14 +272,39 @@ func get_upgrade_seconds(building_uid: String) -> float:
 	return float(def.get("upgrade_base_seconds", 20)) + float(def.get("upgrade_seconds_per_level", 15)) * float(maxi(0, next_level - 1))
 
 
+func max_build_queues() -> int:
+	return 1 + int(round(research_bonus("build_queues")))
+
+
+func active_build_count() -> int:
+	return build_queue.size()
+
+
+func _sync_build_queue_uid() -> void:
+	if build_queue.is_empty():
+		build_queue_uid = ""
+	else:
+		build_queue_uid = str(build_queue[0])
+
+
+func is_building_upgrading(building_uid: String) -> bool:
+	return build_queue.has(building_uid)
+
+
 func can_upgrade(building_uid: String) -> Dictionary:
 	var result := {"ok": false, "reason": ""}
 	var b := get_building(building_uid)
 	if b.is_empty():
 		result.reason = "找不到建筑"
 		return result
-	if not build_queue_uid.is_empty():
-		result.reason = "已有建造进行中"
+	if build_queue.has(building_uid):
+		result.reason = "该建筑已在建造中"
+		return result
+	if build_queue.size() >= max_build_queues():
+		if max_build_queues() <= 1:
+			result.reason = "已有建造进行中"
+		else:
+			result.reason = "建造队列已满（%d/%d）" % [build_queue.size(), max_build_queues()]
 		return result
 	var def := DataLoader.get_building(str(b.get("id", "")))
 	var built := bool(b.get("built", false))
@@ -306,7 +343,9 @@ func start_upgrade(building_uid: String) -> bool:
 		resources[rid] = float(resources.get(rid, 0.0)) - float(cost[rid])
 	b["upgrade_remaining"] = get_upgrade_seconds(building_uid)
 	b["upgrading_to"] = next_level
-	build_queue_uid = building_uid
+	if not build_queue.has(building_uid):
+		build_queue.append(building_uid)
+	_sync_build_queue_uid()
 	_replace_building(b)
 	_push_log("%s 开始%s" % [str(def.get("name_zh", building_uid)), "建造" if not built else "升级"])
 	changed.emit()
@@ -620,28 +659,36 @@ func _schedule_next_blizzard() -> void:
 
 
 func _tick_upgrades(delta_sim: float) -> void:
-	if build_queue_uid.is_empty():
+	if build_queue.is_empty():
+		_sync_build_queue_uid()
 		return
-	var b := get_building(build_queue_uid)
-	if b.is_empty():
-		build_queue_uid = ""
-		return
-	var remaining := float(b.get("upgrade_remaining", 0.0)) - delta_sim * (1.0 + research_bonus("build_speed"))
-	if remaining > 0.0:
-		b["upgrade_remaining"] = remaining
+	var speed := 1.0 + research_bonus("build_speed")
+	var finished: PackedStringArray = []
+	for uid_v in build_queue:
+		var uid := str(uid_v)
+		var b := get_building(uid)
+		if b.is_empty():
+			finished.append(uid)
+			continue
+		var remaining := float(b.get("upgrade_remaining", 0.0)) - delta_sim * speed
+		if remaining > 0.0:
+			b["upgrade_remaining"] = remaining
+			_replace_building(b)
+			continue
+		var to_level := int(b.get("upgrading_to", int(b.get("level", 1)) + 1))
+		var was_built := bool(b.get("built", false))
+		b["built"] = true
+		b["level"] = to_level
+		b["upgrade_remaining"] = 0.0
+		b["upgrading_to"] = 0
 		_replace_building(b)
-		return
-	var to_level := int(b.get("upgrading_to", int(b.get("level", 1)) + 1))
-	var was_built := bool(b.get("built", false))
-	b["built"] = true
-	b["level"] = to_level
-	b["upgrade_remaining"] = 0.0
-	b["upgrading_to"] = 0
-	_replace_building(b)
-	var def := DataLoader.get_building(str(b.get("id", "")))
-	_push_log("%s 升至 %d 级" % [str(def.get("name_zh", b.get("id"))), to_level])
-	build_queue_uid = ""
-	building_finished.emit(str(b.get("id", "")), to_level, was_built)
+		var def := DataLoader.get_building(str(b.get("id", "")))
+		_push_log("%s 升至 %d 级" % [str(def.get("name_zh", b.get("id"))), to_level])
+		finished.append(uid)
+		building_finished.emit(str(b.get("id", "")), to_level, was_built)
+	for uid in finished:
+		build_queue.erase(uid)
+	_sync_build_queue_uid()
 
 
 func _tick_hearth_and_temperature(delta_sim: float) -> void:

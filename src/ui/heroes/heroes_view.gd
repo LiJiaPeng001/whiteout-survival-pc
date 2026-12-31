@@ -453,7 +453,43 @@ func _refresh_detail() -> void:
 		hints.append("升星：" + str(sg.reason))
 	if not hints.is_empty():
 		_detail_box.add_child(_label("    ".join(hints), 17, UiTheme.COLOR_TEXT_MUTED))
-	_detail_box.add_child(_label("英雄经验来自探险通关和挂机奖励；碎片来自重复招募。", 16, UiTheme.COLOR_TEXT_MUTED))
+	_detail_box.add_child(_label("装备", 22, UiTheme.COLOR_ACCENT))
+	var gear_box := VBoxContainer.new()
+	gear_box.add_theme_constant_override("separation", 6)
+	_detail_box.add_child(gear_box)
+	var gear_cfg: Dictionary = heroes.cfg.get("gear", {}) if typeof(heroes.cfg.get("gear", {})) == TYPE_DICTIONARY else {}
+	for slot in gear_cfg.get("slots", []):
+		if typeof(slot) != TYPE_DICTIONARY:
+			continue
+		var sid := str(slot.get("id", ""))
+		var lv := heroes.get_gear_level(selected_hero, sid)
+		var max_lv := int(gear_cfg.get("max_level", 10))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		gear_box.add_child(row)
+		var lab := _label("%s Lv%d/%d（%s +%.0f%%/级）" % [str(slot.get("name_zh", sid)), lv, max_lv, {"attack": "攻击", "defense": "防御", "hp": "生命"}.get(str(slot.get("stat", "")), str(slot.get("stat", ""))), float(slot.get("bonus_per_level", 0.04)) * 100.0], 18)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lab)
+		var cost := heroes.gear_upgrade_cost(selected_hero, sid)
+		var cost_parts: PackedStringArray = []
+		for rid in ["food", "wood", "metal"]:
+			var amt := float(cost.get(rid, 0))
+			if amt > 0.0:
+				cost_parts.append("%s %.0f" % [str(DataLoader.get_resource(rid).get("name_zh", rid)), amt])
+		var gb := _button("强化" if lv < max_lv else "满级", Vector2(120, 40))
+		var gate := heroes.can_upgrade_gear(selected_hero, sid, GameSession.resources)
+		gb.disabled = lv >= max_lv or not bool(gate.get("ok", false))
+		gb.tooltip_text = " / ".join(cost_parts) if not cost_parts.is_empty() else str(gate.get("reason", ""))
+		var slot_capture := sid
+		gb.pressed.connect(func() -> void:
+			if GameSession.heroes.upgrade_gear(selected_hero, slot_capture, GameSession.resources):
+				if GameSession.sim != null:
+					GameSession.sim.changed.emit()
+				GameSession.save_game()
+				_refresh()
+		)
+		row.add_child(gb)
+	_detail_box.add_child(_label("英雄经验来自探险通关和挂机奖励；碎片来自重复招募；装备消耗资源强化。", 16, UiTheme.COLOR_TEXT_MUTED))
 
 
 func _refresh_recruit() -> void:

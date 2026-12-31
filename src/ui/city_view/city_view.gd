@@ -38,6 +38,7 @@ var _tracker_signature := ""
 var _detail_signature := ""
 var _guide: TutorialPanel
 var _auto_assign_button: Button
+var _attendance_button: Button
 var _guide_layer: CanvasLayer
 
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_setup_tooltips()
 	_setup_guide()
 	_setup_auto_assign()
+	_setup_attendance()
 	_connect_sim()
 	_refresh_all()
 	if not GameSession.pending_notice.is_empty():
@@ -319,6 +321,22 @@ func _refresh_resources() -> void:
 
 
 
+func _setup_attendance() -> void:
+	_attendance_button = Button.new()
+	_attendance_button.name = "AttendanceButton"
+	_attendance_button.text = "签到"
+	_attendance_button.custom_minimum_size = Vector2(90, 36)
+	_attendance_button.tooltip_text = "每日签到领取奖励，连续登录奖励更好"
+	_attendance_button.pressed.connect(func() -> void:
+		GameSession.open_quests("attendance")
+	)
+	var clock_row := get_node_or_null("TopBar/TopMargin/TopColumn/ClockRow")
+	if clock_row != null:
+		clock_row.add_child(_attendance_button)
+	else:
+		add_child(_attendance_button)
+
+
 func _setup_auto_assign() -> void:
 	_auto_assign_button = Button.new()
 	_auto_assign_button.name = "AutoAssignButton"
@@ -342,6 +360,12 @@ func _refresh_survivor_strip() -> void:
 	var sim: CitySim = GameSession.sim
 	if sim == null:
 		return
+	if _attendance_button != null and GameSession.attendance != null:
+		var att = GameSession.attendance
+		if att.claimed_today():
+			_attendance_button.text = "已签"
+		else:
+			_attendance_button.text = "签到"
 	survivor_label.text = "幸存者 %d/%d · 工作 %d · 空闲 %d · 生病 %d · %s（产量 ×%.0f%%）" % [
 		sim.survivors.size(),
 		sim.get_beds(),
@@ -439,6 +463,7 @@ func _populate_detail(uid: String) -> void:
 		lines.append("研习所用于研究发展、经济、战斗三类科技。")
 	if float(b.get("upgrade_remaining", 0.0)) > 0.0:
 		lines.append("建造剩余 %.0f 秒" % sim.get_upgrade_remaining_seconds(uid))
+		lines.append("建造队列 %d/%d" % [sim.active_build_count(), sim.max_build_queues()])
 	else:
 		var cost := sim.get_upgrade_cost(uid)
 		if cost.is_empty():
@@ -450,6 +475,7 @@ func _populate_detail(uid: String) -> void:
 				if amount > 0.0:
 					parts.append("%s %d" % [str(DataLoader.get_resource(rid).get("name_zh", rid)), int(amount)])
 			lines.append("下一级：%s · %.0f 秒" % [" / ".join(parts), sim.get_effective_upgrade_seconds(uid)])
+			lines.append("建造队列 %d/%d%s" % [sim.active_build_count(), sim.max_build_queues(), "" if sim.max_build_queues() > 1 else "（研究「并进营造」可解锁第二队列）"])
 			var gate := sim.can_upgrade(uid)
 			if not bool(gate.get("ok", false)):
 				lines.append(str(gate.get("reason", "")))

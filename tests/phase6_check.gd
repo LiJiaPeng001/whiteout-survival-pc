@@ -179,7 +179,7 @@ func _run() -> void:
 	expect(bool(GameSession.tutorial.get("done", false)), "older save does not force the guide")
 	var guide3: Node = get_tree().current_scene.find_child("TutorialPanel", true, false)
 	expect(guide3 != null and not guide3.visible, "guide hidden for older save")
-	expect(int(SaveManager.read_save().get("save_version", 0)) == 3, "save version stays 3")
+	expect(int(SaveManager.read_save().get("save_version", 0)) == 4, "save version stays 4")
 
 	# --- Error handling: damaged main save falls back to backup ---
 	GameSession.save_game()

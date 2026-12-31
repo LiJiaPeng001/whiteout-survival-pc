@@ -2,40 +2,391 @@
   "_comment": "Original research definitions for Frosthold phase 5. Simplified development, economy and battle trees.",
   "building_id": "study_hall",
   "trees": [
-    { "id": "development", "name_zh": "发展" },
-    { "id": "economy", "name_zh": "经济" },
-    { "id": "battle", "name_zh": "战斗" }
+    {
+      "id": "development",
+      "name_zh": "发展"
+    },
+    {
+      "id": "economy",
+      "name_zh": "经济"
+    },
+    {
+      "id": "battle",
+      "name_zh": "战斗"
+    }
   ],
   "effects": {
-    "build_speed": { "name_zh": "建造速度", "kind": "percent" },
-    "research_speed": { "name_zh": "研究速度", "kind": "percent" },
-    "train_speed": { "name_zh": "训练速度", "kind": "percent" },
-    "heal_speed": { "name_zh": "伤兵治疗速度", "kind": "percent" },
-    "march_slots": { "name_zh": "行军队列", "kind": "flat" },
-    "food_output": { "name_zh": "食物产量", "kind": "percent" },
-    "wood_output": { "name_zh": "木材产量", "kind": "percent" },
-    "fuel_output": { "name_zh": "燃料产量", "kind": "percent" },
-    "metal_output": { "name_zh": "金属产量", "kind": "percent" },
-    "gather_speed": { "name_zh": "采集速度", "kind": "percent" },
-    "troop_attack": { "name_zh": "部队攻击", "kind": "percent" },
-    "troop_defense": { "name_zh": "部队防御", "kind": "percent" },
-    "troop_hp": { "name_zh": "部队生命", "kind": "percent" }
+    "build_speed": {
+      "name_zh": "建造速度",
+      "kind": "percent"
+    },
+    "research_speed": {
+      "name_zh": "研究速度",
+      "kind": "percent"
+    },
+    "train_speed": {
+      "name_zh": "训练速度",
+      "kind": "percent"
+    },
+    "heal_speed": {
+      "name_zh": "伤兵治疗速度",
+      "kind": "percent"
+    },
+    "march_slots": {
+      "name_zh": "行军队列",
+      "kind": "flat"
+    },
+    "food_output": {
+      "name_zh": "食物产量",
+      "kind": "percent"
+    },
+    "wood_output": {
+      "name_zh": "木材产量",
+      "kind": "percent"
+    },
+    "fuel_output": {
+      "name_zh": "燃料产量",
+      "kind": "percent"
+    },
+    "metal_output": {
+      "name_zh": "金属产量",
+      "kind": "percent"
+    },
+    "gather_speed": {
+      "name_zh": "采集速度",
+      "kind": "percent"
+    },
+    "troop_attack": {
+      "name_zh": "部队攻击",
+      "kind": "percent"
+    },
+    "troop_defense": {
+      "name_zh": "部队防御",
+      "kind": "percent"
+    },
+    "troop_hp": {
+      "name_zh": "部队生命",
+      "kind": "percent"
+    },
+    "build_queues": {
+      "name_zh": "建造队列",
+      "kind": "flat"
+    }
   },
   "techs": [
-    { "id": "build_craft", "tree": "development", "name_zh": "营造法", "desc_zh": "工匠改进搭建方法，建筑升级更快。", "effect": "build_speed", "per_level": 0.06, "max_level": 5, "requires": [], "hall_level": 1, "base_seconds": 20, "seconds_per_level": 18, "cost": { "wood": 40, "food": 20, "fuel": 10 }, "cost_growth": 1.6 },
-    { "id": "study_method", "tree": "development", "name_zh": "钻研法", "desc_zh": "整理记录与试验流程，研究更快。", "effect": "research_speed", "per_level": 0.06, "max_level": 5, "requires": [{ "id": "build_craft", "level": 1 }], "hall_level": 1, "base_seconds": 25, "seconds_per_level": 20, "cost": { "wood": 40, "food": 30, "fuel": 10 }, "cost_growth": 1.6 },
-    { "id": "drill_order", "tree": "development", "name_zh": "操练令", "desc_zh": "统一操练章程，兵营训练更快。", "effect": "train_speed", "per_level": 0.08, "max_level": 5, "requires": [{ "id": "build_craft", "level": 1 }], "hall_level": 1, "base_seconds": 25, "seconds_per_level": 20, "cost": { "wood": 30, "food": 40, "metal": 8 }, "cost_growth": 1.6 },
-    { "id": "mend_craft", "tree": "development", "name_zh": "疗愈术", "desc_zh": "改进包扎与用药，归息所治疗伤兵更快。", "effect": "heal_speed", "per_level": 0.08, "max_level": 5, "requires": [{ "id": "study_method", "level": 1 }], "hall_level": 2, "base_seconds": 30, "seconds_per_level": 22, "cost": { "wood": 30, "food": 50, "fuel": 15 }, "cost_growth": 1.6 },
-    { "id": "march_drill", "tree": "development", "name_zh": "远行编队", "desc_zh": "训练更多带队人手，行军队列 +1。", "effect": "march_slots", "per_level": 1, "max_level": 1, "requires": [{ "id": "drill_order", "level": 2 }], "hall_level": 3, "base_seconds": 90, "seconds_per_level": 0, "cost": { "wood": 200, "food": 150, "metal": 60 }, "cost_growth": 1.0 },
-
-    { "id": "food_yield", "tree": "economy", "name_zh": "猎获增产", "desc_zh": "改进狩猎与储存，狩猎屋食物产量提高。", "effect": "food_output", "per_level": 0.08, "max_level": 5, "requires": [], "hall_level": 1, "base_seconds": 20, "seconds_per_level": 16, "cost": { "wood": 35, "food": 15 }, "cost_growth": 1.6 },
-    { "id": "wood_yield", "tree": "economy", "name_zh": "伐木增产", "desc_zh": "改良斧锯与搬运，伐木场木材产量提高。", "effect": "wood_output", "per_level": 0.08, "max_level": 5, "requires": [], "hall_level": 1, "base_seconds": 20, "seconds_per_level": 16, "cost": { "wood": 20, "food": 30 }, "cost_growth": 1.6 },
-    { "id": "fuel_yield", "tree": "economy", "name_zh": "燃料增产", "desc_zh": "改进燃料坑的采掘，燃料产量提高。", "effect": "fuel_output", "per_level": 0.08, "max_level": 5, "requires": [{ "id": "wood_yield", "level": 1 }], "hall_level": 1, "base_seconds": 25, "seconds_per_level": 18, "cost": { "wood": 40, "food": 25, "fuel": 10 }, "cost_growth": 1.6 },
-    { "id": "metal_yield", "tree": "economy", "name_zh": "采矿增产", "desc_zh": "改进矿坑支护与分拣，金属产量提高。", "effect": "metal_output", "per_level": 0.08, "max_level": 5, "requires": [{ "id": "fuel_yield", "level": 1 }], "hall_level": 2, "base_seconds": 30, "seconds_per_level": 22, "cost": { "wood": 50, "food": 30, "fuel": 15 }, "cost_growth": 1.6 },
-    { "id": "gather_haul", "tree": "economy", "name_zh": "满载而归", "desc_zh": "改进雪橇与装载，世界地图采集更快。", "effect": "gather_speed", "per_level": 0.08, "max_level": 5, "requires": [{ "id": "food_yield", "level": 1 }], "hall_level": 1, "base_seconds": 25, "seconds_per_level": 18, "cost": { "wood": 45, "food": 30, "metal": 6 }, "cost_growth": 1.6 },
-
-    { "id": "troop_attack", "tree": "battle", "name_zh": "锋刃磨砺", "desc_zh": "改良兵器，部队攻击提高。", "effect": "troop_attack", "per_level": 0.05, "max_level": 5, "requires": [], "hall_level": 1, "base_seconds": 30, "seconds_per_level": 22, "cost": { "wood": 40, "food": 30, "metal": 10 }, "cost_growth": 1.7 },
-    { "id": "troop_defense", "tree": "battle", "name_zh": "坚盾操典", "desc_zh": "统一防御阵型，部队防御提高。", "effect": "troop_defense", "per_level": 0.05, "max_level": 5, "requires": [{ "id": "troop_attack", "level": 1 }], "hall_level": 1, "base_seconds": 30, "seconds_per_level": 22, "cost": { "wood": 45, "food": 30, "metal": 10 }, "cost_growth": 1.7 },
-    { "id": "troop_health", "tree": "battle", "name_zh": "强健体魄", "desc_zh": "加强体能训练，部队生命提高。", "effect": "troop_hp", "per_level": 0.05, "max_level": 5, "requires": [{ "id": "troop_defense", "level": 1 }], "hall_level": 2, "base_seconds": 35, "seconds_per_level": 25, "cost": { "wood": 40, "food": 50, "metal": 12 }, "cost_growth": 1.7 }
+    {
+      "id": "build_craft",
+      "tree": "development",
+      "name_zh": "营造法",
+      "desc_zh": "工匠改进搭建方法，建筑升级更快。",
+      "effect": "build_speed",
+      "per_level": 0.06,
+      "max_level": 5,
+      "requires": [],
+      "hall_level": 1,
+      "base_seconds": 20,
+      "seconds_per_level": 18,
+      "cost": {
+        "wood": 40,
+        "food": 20,
+        "fuel": 10
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "dual_craft",
+      "tree": "development",
+      "name_zh": "并进营造",
+      "desc_zh": "开辟第二建造队列，可同时进行两项建造或升级。",
+      "effect": "build_queues",
+      "per_level": 1,
+      "max_level": 1,
+      "requires": [
+        {
+          "id": "build_craft",
+          "level": 2
+        }
+      ],
+      "hall_level": 2,
+      "base_seconds": 45,
+      "seconds_per_level": 0,
+      "cost": {
+        "wood": 80,
+        "food": 50,
+        "metal": 25
+      },
+      "cost_growth": 1.0
+    },
+    {
+      "id": "study_method",
+      "tree": "development",
+      "name_zh": "钻研法",
+      "desc_zh": "整理记录与试验流程，研究更快。",
+      "effect": "research_speed",
+      "per_level": 0.06,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "build_craft",
+          "level": 1
+        }
+      ],
+      "hall_level": 1,
+      "base_seconds": 25,
+      "seconds_per_level": 20,
+      "cost": {
+        "wood": 40,
+        "food": 30,
+        "fuel": 10
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "drill_order",
+      "tree": "development",
+      "name_zh": "操练令",
+      "desc_zh": "统一操练章程，兵营训练更快。",
+      "effect": "train_speed",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "build_craft",
+          "level": 1
+        }
+      ],
+      "hall_level": 1,
+      "base_seconds": 25,
+      "seconds_per_level": 20,
+      "cost": {
+        "wood": 30,
+        "food": 40,
+        "metal": 8
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "mend_craft",
+      "tree": "development",
+      "name_zh": "疗愈术",
+      "desc_zh": "改进包扎与用药，归息所治疗伤兵更快。",
+      "effect": "heal_speed",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "study_method",
+          "level": 1
+        }
+      ],
+      "hall_level": 2,
+      "base_seconds": 30,
+      "seconds_per_level": 22,
+      "cost": {
+        "wood": 30,
+        "food": 50,
+        "fuel": 15
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "march_drill",
+      "tree": "development",
+      "name_zh": "远行编队",
+      "desc_zh": "训练更多带队人手，行军队列 +1。",
+      "effect": "march_slots",
+      "per_level": 1,
+      "max_level": 1,
+      "requires": [
+        {
+          "id": "drill_order",
+          "level": 2
+        }
+      ],
+      "hall_level": 3,
+      "base_seconds": 90,
+      "seconds_per_level": 0,
+      "cost": {
+        "wood": 200,
+        "food": 150,
+        "metal": 60
+      },
+      "cost_growth": 1.0
+    },
+    {
+      "id": "food_yield",
+      "tree": "economy",
+      "name_zh": "猎获增产",
+      "desc_zh": "改进狩猎与储存，狩猎屋食物产量提高。",
+      "effect": "food_output",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [],
+      "hall_level": 1,
+      "base_seconds": 20,
+      "seconds_per_level": 16,
+      "cost": {
+        "wood": 35,
+        "food": 15
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "wood_yield",
+      "tree": "economy",
+      "name_zh": "伐木增产",
+      "desc_zh": "改良斧锯与搬运，伐木场木材产量提高。",
+      "effect": "wood_output",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [],
+      "hall_level": 1,
+      "base_seconds": 20,
+      "seconds_per_level": 16,
+      "cost": {
+        "wood": 20,
+        "food": 30
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "fuel_yield",
+      "tree": "economy",
+      "name_zh": "燃料增产",
+      "desc_zh": "改进燃料坑的采掘，燃料产量提高。",
+      "effect": "fuel_output",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "wood_yield",
+          "level": 1
+        }
+      ],
+      "hall_level": 1,
+      "base_seconds": 25,
+      "seconds_per_level": 18,
+      "cost": {
+        "wood": 40,
+        "food": 25,
+        "fuel": 10
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "metal_yield",
+      "tree": "economy",
+      "name_zh": "采矿增产",
+      "desc_zh": "改进矿坑支护与分拣，金属产量提高。",
+      "effect": "metal_output",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "fuel_yield",
+          "level": 1
+        }
+      ],
+      "hall_level": 2,
+      "base_seconds": 30,
+      "seconds_per_level": 22,
+      "cost": {
+        "wood": 50,
+        "food": 30,
+        "fuel": 15
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "gather_haul",
+      "tree": "economy",
+      "name_zh": "满载而归",
+      "desc_zh": "改进雪橇与装载，世界地图采集更快。",
+      "effect": "gather_speed",
+      "per_level": 0.08,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "food_yield",
+          "level": 1
+        }
+      ],
+      "hall_level": 1,
+      "base_seconds": 25,
+      "seconds_per_level": 18,
+      "cost": {
+        "wood": 45,
+        "food": 30,
+        "metal": 6
+      },
+      "cost_growth": 1.6
+    },
+    {
+      "id": "troop_attack",
+      "tree": "battle",
+      "name_zh": "锋刃磨砺",
+      "desc_zh": "改良兵器，部队攻击提高。",
+      "effect": "troop_attack",
+      "per_level": 0.05,
+      "max_level": 5,
+      "requires": [],
+      "hall_level": 1,
+      "base_seconds": 30,
+      "seconds_per_level": 22,
+      "cost": {
+        "wood": 40,
+        "food": 30,
+        "metal": 10
+      },
+      "cost_growth": 1.7
+    },
+    {
+      "id": "troop_defense",
+      "tree": "battle",
+      "name_zh": "坚盾操典",
+      "desc_zh": "统一防御阵型，部队防御提高。",
+      "effect": "troop_defense",
+      "per_level": 0.05,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "troop_attack",
+          "level": 1
+        }
+      ],
+      "hall_level": 1,
+      "base_seconds": 30,
+      "seconds_per_level": 22,
+      "cost": {
+        "wood": 45,
+        "food": 30,
+        "metal": 10
+      },
+      "cost_growth": 1.7
+    },
+    {
+      "id": "troop_health",
+      "tree": "battle",
+      "name_zh": "强健体魄",
+      "desc_zh": "加强体能训练，部队生命提高。",
+      "effect": "troop_hp",
+      "per_level": 0.05,
+      "max_level": 5,
+      "requires": [
+        {
+          "id": "troop_defense",
+          "level": 1
+        }
+      ],
+      "hall_level": 2,
+      "base_seconds": 35,
+      "seconds_per_level": 25,
+      "cost": {
+        "wood": 40,
+        "food": 50,
+        "metal": 12
+      },
+      "cost_growth": 1.7
+    }
   ]
 }

@@ -17,6 +17,7 @@ var world: MarchSystem = null
 var research: ResearchLab = null
 var quests: QuestBoard = null
 var beacon: BeaconBoard = null
+var attendance: AttendanceBoard = null
 var quest_tab: String = "chapter"
 var hero_tab: String = "heroes"
 var loaded_from_save: bool = false
@@ -62,9 +63,12 @@ func start_new_game() -> void:
 	quests.setup_new_game()
 	beacon = BeaconBoard.new()
 	beacon.setup_new_game()
+	attendance = AttendanceBoard.new()
+	attendance.setup_new_game()
 	_connect_phase4_logs()
 	_connect_phase5()
 	_connect_beacon()
+	_connect_attendance()
 	tutorial = {"done": false, "step": 0}
 	loaded_from_save = false
 	active = true
@@ -111,6 +115,8 @@ func save_game() -> bool:
 		data["quests"] = quests.to_dict()
 	if beacon != null:
 		data["beacon"] = beacon.to_dict()
+	if attendance != null:
+		data["attendance"] = attendance.to_dict()
 	data["tutorial"] = tutorial.duplicate(true)
 	last_save_ok = SaveManager.write_save(data)
 	return last_save_ok
@@ -145,9 +151,13 @@ func load_game() -> bool:
 	beacon = BeaconBoard.new()
 	var beacon_data: Variant = data.get("beacon", {})
 	beacon.from_dict(beacon_data if typeof(beacon_data) == TYPE_DICTIONARY else {})
+	attendance = AttendanceBoard.new()
+	var attendance_data: Variant = data.get("attendance", {})
+	attendance.from_dict(attendance_data if typeof(attendance_data) == TYPE_DICTIONARY else {})
 	_connect_phase4_logs()
 	_connect_phase5()
 	_connect_beacon()
+	_connect_attendance()
 	var tutorial_data: Variant = data.get("tutorial", null)
 	if typeof(tutorial_data) == TYPE_DICTIONARY:
 		tutorial = {"done": bool(tutorial_data.get("done", false)), "step": int(tutorial_data.get("step", 0))}
@@ -340,6 +350,39 @@ func _connect_phase5() -> void:
 	if research != null and not research.research_completed.is_connected(_on_research_completed):
 		research.research_completed.connect(_on_research_completed)
 
+
+
+
+func _connect_attendance() -> void:
+	if attendance == null:
+		return
+	if not attendance.log_message.is_connected(_forward_log):
+		attendance.log_message.connect(_forward_log)
+	if not attendance.reward_granted.is_connected(_on_attendance_reward):
+		attendance.reward_granted.connect(_on_attendance_reward)
+
+
+func _on_attendance_reward(reward: Dictionary) -> void:
+	grant_city_reward(reward)
+	if heroes == null:
+		return
+	var xp := float(reward.get("hero_xp", 0))
+	if xp > 0.0:
+		heroes.hero_xp += xp
+	var tickets := int(reward.get("tickets", 0))
+	if tickets > 0:
+		heroes.tickets += tickets
+	if xp > 0.0 or tickets > 0:
+		heroes.changed.emit()
+
+
+func claim_attendance() -> Dictionary:
+	if attendance == null:
+		return {}
+	var reward := attendance.claim()
+	if not reward.is_empty():
+		save_game()
+	return reward
 
 
 func _connect_beacon() -> void:

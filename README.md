@@ -33,6 +33,9 @@ Open this folder in Godot 4 and press Run, or from a terminal:
 - Exploration sweep: raid the highest cleared stage up to 5 times per day
 - Troop promotion: promote ready troops to the next tier via the training queue
 - Auto-assign: city button assigns idle survivors to underfilled workplaces
+- Attendance: real-calendar daily login streak (7-day cycle)
+- Second build queue: unlock via research 并进营造; both jobs progress together
+- Hero gear: weapon/armor/charm levels boost exploration stats and lightly help expeditions
 - Battle report log: world map keeps the last 10 fight summaries
 - Heroes: level up with hero XP, star up with shards from duplicate recruitment
 - Exploration: place up to 5 heroes (front row 2, back row 3), auto battle, claim idle rewards
@@ -43,7 +46,7 @@ Open this folder in Godot 4 and press Run, or from a terminal:
 
 ## Saves
 
-- Game save: `user://saves/slot_1.json` (save version 3; phase 3/4/5 add optional sections, older saves load with defaults)
+- Game save: `user://saves/slot_1.json` (save version 4; phase 3/4/5 add optional sections, older saves load with defaults)
 - Settings: `user://settings.json` (resolution, fullscreen, master/music/sfx volume)
 - Backup of the previous good save: `user://saves/slot_1.backup.json`; a damaged save is loaded from it, or kept as `slot_1.broken.json` when a new game starts
 - Beginner guide progress is stored in the save under `tutorial`; saves from earlier phases load with the guide marked done
@@ -64,6 +67,7 @@ $G --headless --path . res://tests/phase5_boot.tscn
 $G --path . res://tests/phase5_visual_boot.tscn
 $G --headless --path . res://tests/phase6_boot.tscn
 $G --headless --path . res://tests/phase7_boot.tscn
+$G --headless --path . res://tests/phase8_boot.tscn
 $G --path . res://tests/phase6_visual_boot.tscn
 ```
 

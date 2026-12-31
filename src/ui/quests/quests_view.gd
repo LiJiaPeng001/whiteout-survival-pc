@@ -13,7 +13,7 @@ var _signature := ""
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	var requested := GameSession.quest_tab
-	if requested in ["chapter", "daily", "growth", "intel"]:
+	if requested in ["chapter", "daily", "growth", "intel", "attendance"]:
 		_tab = requested
 	_build_ui()
 	_refresh()
@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	root.add_child(tabs)
-	for entry in [["chapter", "章节任务"], ["daily", "每日任务"], ["growth", "成长目标"], ["intel", "霜灯情报"]]:
+	for entry in [["chapter", "章节任务"], ["daily", "每日任务"], ["growth", "成长目标"], ["intel", "霜灯情报"], ["attendance", "每日签到"]]:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(150, 40)
 		var key := str(entry[0])
@@ -126,6 +126,11 @@ func _compute_signature() -> String:
 		parts.append(str(beacon.claimed))
 		for m in beacon.active:
 			parts.append(str(m.get("id", "")))
+	var attendance = GameSession.attendance
+	if attendance != null:
+		parts.append(attendance.last_claim_date)
+		parts.append(str(attendance.streak_day))
+		parts.append(attendance.today_key())
 	return "|".join(parts)
 
 
@@ -149,6 +154,8 @@ func _refresh() -> void:
 			_fill_growth(q)
 		"intel":
 			_fill_intel()
+		"attendance":
+			_fill_attendance()
 		_:
 			_fill_chapter(q)
 
@@ -331,6 +338,41 @@ func _fill_intel() -> void:
 			state,
 			func() -> void:
 				beacon.claim(id)
+				_after_claim()
+		)
+
+func _fill_attendance() -> void:
+	var att = GameSession.attendance
+	if att == null:
+		_header.text = "每日签到"
+		_summary.text = "签到系统未就绪"
+		return
+	var day := att.next_streak_day()
+	_header.text = "每日签到"
+	if att.claimed_today():
+		_summary.text = "今日已领取第 %d 天奖励。明天再来可继续连签。" % att.streak_day
+	else:
+		_summary.text = "今日可领取第 %d 天奖励。中断连签会从第 1 天重新开始。" % day
+	for item in att.cfg.get("rewards", []):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d := int(item.get("day", 0))
+		var state := "progress"
+		if att.claimed_today() and d == att.streak_day:
+			state = "claimed"
+		elif (not att.claimed_today()) and d == day:
+			state = "claim"
+		elif d < day or (att.claimed_today() and d < att.streak_day):
+			state = "claimed"
+		_quest_row(
+			"第 %d 天" % d,
+			"连续签到第 %d 天可领" % d,
+			1 if state == "claimed" or state == "claim" else 0,
+			1,
+			_reward_text(item),
+			state,
+			func() -> void:
+				GameSession.claim_attendance()
 				_after_claim()
 		)
 

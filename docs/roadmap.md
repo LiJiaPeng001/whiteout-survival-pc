@@ -9,4 +9,6 @@
 
 - Phase 7: survivor morale, exploration sweep, troop promotion, frost-beacon intel missions, storehouse, auto-assign workers, battle report history. Implemented.
 
+- Phase 8: daily attendance, second build queue (research unlock), simplified hero gear. Implemented.
+
 Out of scope for now: alliance and other team gameplay, attacking other players, monetization, mid/late-game systems.
