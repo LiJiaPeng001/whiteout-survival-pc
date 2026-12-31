@@ -76,7 +76,7 @@ func _run() -> void:
 				world.set("_pivot", Vector3(100, 0, 100))
 				world.call("_clamp_pivot")
 				var p: Vector3 = world.get("_pivot")
-				expect(absf(p.x) <= 14.01 and absf(p.z) <= 14.01, "pan clamp %s" % str(p))
+				expect(absf(p.x) <= 18.01 and absf(p.z) <= 18.01, "pan clamp %s" % str(p))
 			cmap.reset_view()
 
 	if city.has_method("_on_building_selected"):

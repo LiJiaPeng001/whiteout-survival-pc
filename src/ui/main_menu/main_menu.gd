@@ -69,11 +69,16 @@ func _on_quit() -> void:
 	get_tree().quit()
 
 func _reload_menu_background() -> void:
-	# Bypass stale imported cache after menu_bg.png is rebaked on disk.
+	# Always reload from the PNG on disk so a freshly baked menu_bg is visible.
 	var bg := get_node_or_null("Background") as TextureRect
 	if bg == null:
 		return
-	var tex = ResourceLoader.load("res://assets/ui/menu_bg.png", "", ResourceLoader.CACHE_MODE_IGNORE)
-	if tex != null:
-		bg.texture = tex
+	var path := ProjectSettings.globalize_path("res://assets/ui/menu_bg.png")
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		var tex = ResourceLoader.load("res://assets/ui/menu_bg.png", "", ResourceLoader.CACHE_MODE_IGNORE)
+		if tex != null:
+			bg.texture = tex
+		return
+	bg.texture = ImageTexture.create_from_image(img)
 

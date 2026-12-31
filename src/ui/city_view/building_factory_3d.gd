@@ -398,7 +398,7 @@ static func _build_hearth(root: Node3D, name_zh: String) -> void:
 	var puff_root := Node3D.new()
 	puff_root.name = "SmokePuffs"
 	puff_root.position = Vector3(0.12, 4.85, 0.85)
-	_add_soft_plume(puff_root, 4, 0.28, 0.22, Color(0.80, 0.84, 0.90), 0.32)
+	_add_soft_plume(puff_root, 2, 0.18, 0.07, Color(0.82, 0.86, 0.92), 0.14)
 	root.add_child(puff_root)
 
 	var light := OmniLight3D.new()
@@ -479,7 +479,7 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
 	steam_puffs.position = Vector3(sx, 2.25, sz + 0.25)
-	_add_soft_plume(steam_puffs, 4, 0.26, 0.20, Color(0.96, 0.98, 1.0), 0.34)
+	_add_soft_plume(steam_puffs, 2, 0.16, 0.06, Color(0.94, 0.96, 0.99), 0.12)
 	root.add_child(steam_puffs)
 
 	# Chimney plume: soft light wisp, cool-gray so it reads on snow (not beads, not capsule).
@@ -509,7 +509,7 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var smoke_puffs := Node3D.new()
 	smoke_puffs.name = "SmokePuffs"
 	smoke_puffs.position = Vector3(0.55, 5.05, -0.35)
-	_add_soft_plume(smoke_puffs, 4, 0.30, 0.22, Color(0.86, 0.89, 0.94), 0.34)
+	_add_soft_plume(smoke_puffs, 2, 0.18, 0.07, Color(0.86, 0.89, 0.94), 0.12)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
@@ -771,7 +771,7 @@ static func _soft_plume_texture() -> Texture2D:
 
 static func _plume_particles(steam: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = 72 if steam else 52
+	p.amount = 18 if steam else 14
 	p.lifetime = 2.05 if steam else 2.50
 	p.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 10, 6))
 	p.explosiveness = 0.02
@@ -782,8 +782,8 @@ static func _plume_particles(steam: bool) -> GPUParticles3D:
 	mat.initial_velocity_min = 0.75 if steam else 0.50
 	mat.initial_velocity_max = 1.35 if steam else 1.05
 	mat.gravity = Vector3(0.02, 0.45, 0.0) if steam else Vector3(0.03, 0.32, 0.0)
-	mat.scale_min = 0.85 if steam else 0.90
-	mat.scale_max = 1.70 if steam else 1.75
+	mat.scale_min = 0.22 if steam else 0.20
+	mat.scale_max = 0.42 if steam else 0.38
 	if steam:
 		mat.color = Color(0.93, 0.96, 0.99, 0.72)
 	else:
@@ -809,7 +809,7 @@ static func _plume_particles(steam: bool) -> GPUParticles3D:
 	mat.color_ramp = gtex
 	p.process_material = mat
 	var draw := QuadMesh.new()
-	draw.size = Vector2(0.55, 0.72) if steam else Vector2(0.52, 0.68)
+	draw.size = Vector2(0.18, 0.24) if steam else Vector2(0.16, 0.22)
 	var dmat := StandardMaterial3D.new()
 	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -889,7 +889,7 @@ static func _add_soft_plume(parent: Node3D, count: int, rise: float, size0: floa
 		mat.emission = tint
 		mat.emission_energy_multiplier = 0.35
 		var q := QuadMesh.new()
-		var w := size0 * (0.75 + 0.9 * f)
+		var w := size0 * (0.70 + 0.35 * f)
 		q.size = Vector2(w, w * 1.35)
 		q.material = mat
 		var mi := MeshInstance3D.new()

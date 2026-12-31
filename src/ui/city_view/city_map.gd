@@ -66,7 +66,7 @@ func _build_world() -> void:
 	# Must stay inside the canyon rim. A 120x120 plane painted the pale left "slope"
 	# the camera sees past the town — confirmed by hide diagnosis (cf10_hide).
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(24.8, 24.8)
+	plane.size = Vector2(42.0, 42.0)
 	plane.subdivide_width = 36
 	plane.subdivide_depth = 36
 	ground.mesh = plane
@@ -75,20 +75,7 @@ func _build_world() -> void:
 	ground.material_override = gmat
 	_world.add_child(ground)
 
-	# Soft snow mounds as low discs
-	var snow_mat := BuildingFactory3D.make_mat(Color(0.74, 0.81, 0.89), 0.98)
-	for i in 16:
-		var mound := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 1.2 + (i % 4) * 0.4
-		cyl.bottom_radius = cyl.top_radius + 0.8
-		cyl.height = 0.18
-		mound.mesh = cyl
-		mound.material_override = snow_mat
-		var ang := i * TAU / 16.0
-		var rad := 4.2 + (i % 5) * 1.35
-		mound.position = Vector3(cos(ang) * rad, 0.05, sin(ang) * rad)
-		_world.add_child(mound)
+	# v3: no large snow-mound discs (they read as opaque white blobs).
 
 	var buildings := Node3D.new()
 	buildings.name = "Buildings"

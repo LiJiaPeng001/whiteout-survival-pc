@@ -5,12 +5,12 @@ signal building_selected(building_uid: String)
 
 const TILE := 2.7
 const MIN_DIST := 16.0
-const PAN_LIMIT := 14.0
+const PAN_LIMIT := 18.0
 const MAX_DIST := 32.0
 const DEFAULT_DIST := 23.0
 const PITCH_DEG := -50.0
 const YAW_DEG := 38.0
-const ENTRANCE_T := 0.42
+const ENTRANCE_T := 1.35
 const ENTRANCE_HALF := 0.55
 
 var _buildings: Dictionary = {} # uid -> Node3D
@@ -80,69 +80,119 @@ func _rebuild() -> void:
 func _rebuild_paths() -> void:
 	for c in paths_root.get_children():
 		c.queue_free()
-	var mat := BuildingFactory3D.make_mat(Color(0.40, 0.34, 0.27), 0.96)
+	var mat := BuildingFactory3D.make_mat(Color(0.34, 0.26, 0.18), 0.94)
+	var shoulder := BuildingFactory3D.make_mat(Color(0.55, 0.50, 0.42), 0.97)
 	var by_id: Dictionary = {}
 	for def in DataLoader.buildings:
 		var id := str(def.get("id", ""))
 		var map_pos: Array = def.get("map_pos", [0, 0])
-		by_id[id] = Vector3(float(map_pos[0]) * TILE, 0.02, float(map_pos[1]) * TILE)
-	# Composed roads: hearth plaza, living lanes, production spur, military avenue.
+		by_id[id] = Vector3(float(map_pos[0]) * TILE, 0.055, float(map_pos[1]) * TILE)
 	var hearth: Vector3 = by_id.get("hearth", Vector3.ZERO)
-	var living := ["bunkhouse", "kitchen", "infirmary_hut"]
-	var production := ["lumber_camp", "hunting_lodge", "ore_pit", "fuel_pit", "storehouse", "study_hall"]
-	var military := ["march_hall", "shield_barracks", "spear_barracks", "bow_barracks", "rest_ward"]
-	for id in living:
+	var gate_plaza := anchor_gate_plaza()
+
+	# Two meandering arteries only — no star from the hearth.
+	var west := Vector3(-11.0, 0.055, 2.0)
+	var east := Vector3(13.0, 0.055, -2.5)
+	var north := Vector3(2.0, 0.055, -10.0)
+	_add_path_bezier(west, east, Vector3(-1.0, 0.055, 6.5), mat, shoulder, 1.45)
+	_add_path_bezier(north, gate_plaza, Vector3(6.5, 0.055, 2.0), mat, shoulder, 1.4)
+	# Short curl tying the hearth onto both arteries (not a hub of spokes).
+	_add_path_bezier(hearth, Vector3(-3.5, 0.055, 2.8), Vector3(-1.2, 0.055, 4.5), mat, shoulder, 1.1)
+	_add_path_bezier(hearth, Vector3(4.0, 0.055, -2.0), Vector3(2.5, 0.055, -4.0), mat, shoulder, 1.1)
+
+	# Spurs from the arteries with exaggerated bends.
+	var spurs: Array = [
+		["bunkhouse", west, Vector3(-7.0, 0.055, 5.5)],
+		["kitchen", east, Vector3(6.0, 0.055, -6.5)],
+		["infirmary_hut", west, Vector3(-5.5, 0.055, 7.0)],
+		["lumber_camp", east, Vector3(10.0, 0.055, 3.0)],
+		["hunting_lodge", east, Vector3(9.0, 0.055, -7.0)],
+		["study_hall", north, Vector3(5.0, 0.055, -9.5)],
+		["ore_pit", west, Vector3(-9.5, 0.055, -3.5)],
+		["fuel_pit", gate_plaza, Vector3(-1.5, 0.055, 8.5)],
+		["storehouse", east, Vector3(11.0, 0.055, 5.5)],
+		["march_hall", gate_plaza, Vector3(-3.5, 0.055, 11.0)],
+		["shield_barracks", gate_plaza, Vector3(-7.0, 0.055, 9.5)],
+		["spear_barracks", gate_plaza, Vector3(6.5, 0.055, 12.0)],
+		["bow_barracks", east, Vector3(12.0, 0.055, 7.0)],
+		["rest_ward", east, Vector3(7.5, 0.055, 4.0)],
+	]
+	for item in spurs:
+		var id: String = item[0]
+		var from_pt: Vector3 = item[1]
+		var bend: Vector3 = item[2]
 		if by_id.has(id):
-			_add_path_segment(hearth, by_id[id], mat)
-	var ring_pts: Array[Vector3] = []
-	for i in 7:
-		var a := -0.35 + float(i) * 0.72
-		var r := 8.5 + 0.9 * sin(float(i) * 1.7)
-		ring_pts.append(Vector3(cos(a) * r, 0.02, sin(a) * r))
-	for i in ring_pts.size() - 1:
-		_add_path_segment(ring_pts[i], ring_pts[i + 1], mat)
-	var prod_hub := Vector3(5.0, 0.02, 1.5)
-	_add_path_segment(hearth, prod_hub, mat)
-	for id in production:
-		if by_id.has(id):
-			_add_path_segment(prod_hub, by_id[id], mat)
-	var gate_plaza := Vector3(2.5, 0.02, 15.0)
-	_add_path_segment(hearth, gate_plaza, mat)
-	for id in military:
-		if by_id.has(id):
-			_add_path_segment(gate_plaza, by_id[id], mat)
-	if by_id.has("bunkhouse") and by_id.has("infirmary_hut"):
-		_add_path_segment(by_id["bunkhouse"], by_id["infirmary_hut"], mat)
-	if by_id.has("kitchen") and by_id.has("lumber_camp"):
-		_add_path_segment(by_id["kitchen"], by_id["lumber_camp"], mat)
-	if by_id.has("storehouse") and by_id.has("march_hall"):
-		_add_path_segment(by_id["storehouse"], by_id["march_hall"], mat)
+			_add_path_bezier(from_pt, by_id[id], bend, mat, shoulder, 1.05)
+
+func anchor_gate_plaza() -> Vector3:
+	var anchor := _rim_anchor(ENTRANCE_T)
+	var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
+	var p := Vector3(anchor.x, 0.055, anchor.z) - radial * 6.5
+	return p
+
+
+func _add_path_bezier(a: Vector3, b: Vector3, control: Vector3, mat: Material, shoulder_mat: Material, width: float) -> void:
+	var pts: Array[Vector3] = []
+	var steps := clampi(int(a.distance_to(b) / 0.85) + 6, 8, 20)
+	for i in steps + 1:
+		var u := float(i) / float(steps)
+		var p := (1.0 - u) * (1.0 - u) * a + 2.0 * (1.0 - u) * u * control + u * u * b
+		p.y = 0.055
+		pts.append(p)
+	_add_path_polyline(pts, false, mat, shoulder_mat, width)
+
+
+func _add_path_polyline(pts: Array[Vector3], closed: bool, mat: Material, shoulder_mat: Material, width: float) -> void:
+	if pts.size() < 2:
+		return
+	_extrude_path_ribbon(pts, closed, width, 0.06, mat)
+	_extrude_path_ribbon(pts, closed, width * 1.9, 0.03, shoulder_mat, -0.015)
+
+
+func _extrude_path_ribbon(pts: Array[Vector3], closed: bool, width: float, height: float, mat: Material, y_bias: float = 0.0) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := pts.size()
+	for i in (n if closed else n - 1):
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[(i + 1) % n] if closed else pts[i + 1]
+		var dir := p1 - p0
+		if dir.length() < 0.05:
+			continue
+		dir = dir.normalized()
+		var side := Vector3(-dir.z, 0.0, dir.x) * (width * 0.5)
+		var y := Vector3(0, height * 0.5 + y_bias, 0)
+		var a := p0 - side + y
+		var b := p0 + side + y
+		var c := p1 + side + y
+		var d := p1 - side + y
+		# Winding so normals face +Y (camera above).
+		st.add_vertex(a)
+		st.add_vertex(d)
+		st.add_vertex(c)
+		st.add_vertex(a)
+		st.add_vertex(c)
+		st.add_vertex(b)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var use_mat := mat
+	if use_mat is StandardMaterial3D:
+		var sm := (use_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		use_mat = sm
+	mi.material_override = use_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	paths_root.add_child(mi)
 
 
 func _add_path_segment(a: Vector3, b: Vector3, mat: Material) -> void:
 	var mid := (a + b) * 0.5
-	var dir := b - a
-	var len := dir.length()
-	if len < 0.2:
-		return
-	var box := BoxMesh.new()
-	box.size = Vector3(0.95, 0.04, len)
-	var mi := MeshInstance3D.new()
-	mi.mesh = box
-	mi.material_override = mat
-	mi.position = mid
-	mi.look_at_from_position(mid, b, Vector3.UP)
-	paths_root.add_child(mi)
-	# softer packed-snow shoulders so the path is not a hard orange strip
-	var shoulder := BoxMesh.new()
-	shoulder.size = Vector3(1.85, 0.025, len + 0.2)
-	var sm := MeshInstance3D.new()
-	sm.mesh = shoulder
-	var shoulder_mat := BuildingFactory3D.make_mat(Color(0.62, 0.58, 0.50), 0.98)
-	sm.material_override = shoulder_mat
-	sm.position = mid + Vector3(0, -0.012, 0)
-	sm.look_at_from_position(sm.position, b + Vector3(0, -0.012, 0), Vector3.UP)
-	paths_root.add_child(sm)
+	var side := Vector3(-(b.z - a.z), 0.0, b.x - a.x)
+	if side.length() > 0.001:
+		side = side.normalized() * minf(2.8, a.distance_to(b) * 0.28)
+	var shoulder := BuildingFactory3D.make_mat(Color(0.62, 0.58, 0.50), 0.98)
+	_add_path_bezier(a, b, mid + side, mat, shoulder, 0.95)
 
 
 func _rebuild_decor() -> void:
@@ -617,7 +667,7 @@ func _clamp_pivot() -> void:
 	_pivot.z = clampf(_pivot.z, -PAN_LIMIT, PAN_LIMIT)
 	_pivot.y = 0.0
 	var radial := Vector2(_pivot.x, _pivot.z).length()
-	var max_r := lerpf(PAN_LIMIT, PAN_LIMIT * 0.88, clampf((MAX_DIST - _distance) / maxf(MAX_DIST - MIN_DIST, 0.01), 0.0, 1.0))
+	var max_r := lerpf(PAN_LIMIT, PAN_LIMIT * 0.92, clampf((MAX_DIST - _distance) / maxf(MAX_DIST - MIN_DIST, 0.01), 0.0, 1.0))
 	if radial > max_r and radial > 0.001:
 		var s := max_r / radial
 		_pivot.x *= s
@@ -697,7 +747,7 @@ func _bay(t: float, center: float, width: float, depth: float) -> float:
 
 func _rim_radius(t: float) -> float:
 	# Larger irregular pit so the spread-out town sits inside with breathing room.
-	var r := 26.5
+	var r := 24.5
 	r += 1.55 * sin(t * 2.0 + 0.25)
 	r += 1.05 * sin(t * 3.0 - 0.85)
 	r += 0.62 * sin(t * 5.0 + 1.5)
@@ -719,12 +769,12 @@ func _rim_radius(t: float) -> float:
 	r += 2.4 * entrance
 	r += 1.20 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
 	r += 0.85 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
-	return maxf(r, 22.0)
+	return maxf(r, 20.5)
 
 
 func _rim_top(t: float) -> float:
 	# Lower crest: town sits deeper in the pit; high view still clears the rim.
-	var h := 8.2
+	var h := 11.0
 	h += 1.35 * sin(t * 2.0 + 0.15)
 	h += 0.95 * sin(t * 3.0 - 0.65)
 	h += 0.65 * sin(t * 4.5 + 1.2)
@@ -1020,10 +1070,10 @@ func _add_facing_cliff_walls(parent: Node3D, rock: Material, snow: Material) -> 
 	# FishingSpot is at (1.4, 0, -12.8); FishCliff sits behind it as an amphitheater.
 	var specs: Array = [
 		# Kept far outside the expanded town ring so pans never eat a dark wall face.
-		{"dir": Vector3(-0.82, 0.0, 0.57).normalized(), "name": "LeftCliff", "lat": 9.0, "dist": 16.2, "h": 9.2},
-		{"dir": Vector3(0.82, 0.0, -0.57).normalized(), "name": "RightCliff", "lat": 8.6, "dist": 16.4, "h": 9.0},
-		{"dir": Vector3(0.08, 0.0, -1.0).normalized(), "name": "FishCliff", "lat": 10.5, "dist": 19.5, "h": 8.6},
-		{"dir": Vector3(0.92, 0.0, -0.38).normalized(), "name": "FishLeftCliff", "lat": 7.2, "dist": 17.2, "h": 8.4},
+		{"dir": Vector3(-0.82, 0.0, 0.57).normalized(), "name": "LeftCliff", "lat": 9.0, "dist": 18.5, "h": 6.2},
+		{"dir": Vector3(0.82, 0.0, -0.57).normalized(), "name": "RightCliff", "lat": 8.6, "dist": 18.8, "h": 6.0},
+		{"dir": Vector3(0.08, 0.0, -1.0).normalized(), "name": "FishCliff", "lat": 10.5, "dist": 21.0, "h": 5.8},
+		{"dir": Vector3(0.92, 0.0, -0.38).normalized(), "name": "FishLeftCliff", "lat": 7.2, "dist": 19.0, "h": 5.6},
 	]
 	for spec in specs:
 		var center_dir: Vector3 = spec["dir"]
@@ -1162,15 +1212,15 @@ func _rebuild_canyon() -> void:
 	snow_cap.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var snow_mat := ShaderMaterial.new()
 	snow_mat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
-	snow_mat.set_shader_parameter("snow_base", Color(0.86, 0.90, 0.96))
+	snow_mat.set_shader_parameter("snow_base", Color(0.90, 0.93, 0.98))
 	snow_mat.set_shader_parameter("snow_cool", Color(0.74, 0.80, 0.90))
 	snow_mat.set_shader_parameter("snow_warm", Color(0.94, 0.96, 0.99))
 
 	_add_canyon_cliff(canyon, rock_mat, snow_cap)
 	var facing_snow := BuildingFactory3D.make_mat(Color(0.90, 0.93, 0.98), 0.96)
 	facing_snow.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# v2: skip facing cliff slabs
-	# _add_facing_cliff_walls(canyon, rock_mat, facing_snow)
+	# v3: broken facing rock cheeks (not solid slabs) so the pit rim reads.
+	_add_facing_cliff_walls(canyon, rock_mat, facing_snow)
 	_add_canyon_entrance_wall(canyon, rock_mat, facing_snow)
 
 	# Outer snow is the plateau the canyon is cut into, almost level with the rim.
@@ -1191,17 +1241,13 @@ func _rebuild_canyon() -> void:
 			var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.90, 2.0))
 			var fish_arc := exp(-pow(_ang_diff(t, 4.72) / 0.75, 2.0))
 			var side_face := maxf(left_arc, maxf(right_arc, fish_arc))
-			# v2: bright crest-level snow all around so high views read the outer plateau.
-			var thick := 1.1 + 0.35 * sin(t * 2.6 + 0.3) + 0.18 * sin(t * 6.2)
-			thick += 0.6 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-			# Mild push on side arcs only — do not drop snow below the rim.
-			thick += 0.35 * side_face
-			var lip := anchor + radial * (0.55 + 0.20 * sin(t * 8.0) + 0.25 * side_face)
+			# v3: crest-level bright snow band that high views can read as land outside the pit.
+			var thick := 0.35 + 0.20 * sin(t * 2.6 + 0.3)
+			thick += 0.25 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+			var lip := anchor + radial * (0.15 + 0.12 * sin(t * 8.0))
 			var p := lip + radial * (thick + float(rr))
-			var h := _rim_top(t) - 0.12 - 0.02 * float(rr)
-			# Gentle undulation; keep readable white snow (no side_face sink).
-			h += 0.35 * sin(p.x * 0.14 + 0.4) * cos(p.z * 0.12) * clampf(float(rr) / 8.0, 0.0, 1.0)
-			h += 0.18 * sin(p.x * 0.30 - p.z * 0.20) * clampf(float(rr) / 10.0, 0.0, 1.0)
+			var h := _rim_top(t) + 0.05 - 0.015 * float(rr)
+			h += 0.28 * sin(p.x * 0.12 + 0.4) * cos(p.z * 0.10) * clampf(float(rr) / 10.0, 0.0, 1.0)
 			ring.append(Vector3(p.x, h, p.z))
 		grid.append(ring)
 	for r_i in rings.size() - 1:
@@ -1287,7 +1333,7 @@ func _rebuild_fishing() -> void:
 	spot.add_child(BuildingFactory3D.cyl(5.3, 0.08, snow, Vector3(1.3, 0.02, 0.2), 18))
 	spot.add_child(BuildingFactory3D.cyl(4.6, 0.07, ice, Vector3(1.3, 0.07, 0.2), 18))
 	spot.add_child(BuildingFactory3D.cyl(3.1, 0.03, ice_mid, Vector3(1.5, 0.11, 0.0), 16))
-	spot.add_child(BuildingFactory3D.cyl(1.7, 0.025, ice_deep, Vector3(2.0, 0.13, -0.2), 14))
+	spot.add_child(BuildingFactory3D.cyl(1.7, 0.055, ice_deep, Vector3(2.0, 0.13, -0.2), 14))
 	for i in 5:
 		var ang := float(i) * 0.9 + 0.3
 		var cr := BuildingFactory3D.box(Vector3(1.6 + float(i % 2) * 0.5, 0.02, 0.06), crack, Vector3(1.2 + cos(ang) * 1.4, 0.145, 0.1 + sin(ang) * 1.2))
@@ -1307,7 +1353,7 @@ func _rebuild_fishing() -> void:
 	# solid deck with plank seams on top, so the oblique view reads a platform, not stairs
 	dock.add_child(BuildingFactory3D.box(Vector3(1.55, 0.12, 4.2), wood, Vector3(0.0, 0.92, 0.35)))
 	for i in 9:
-		var seam := BuildingFactory3D.box(Vector3(1.58, 0.025, 0.045), wood_dark, Vector3(0.0, 0.99, 2.2 - float(i) * 0.46))
+		var seam := BuildingFactory3D.box(Vector3(1.58, 0.055, 0.045), wood_dark, Vector3(0.0, 0.99, 2.2 - float(i) * 0.46))
 		dock.add_child(seam)
 	dock.add_child(BuildingFactory3D.box(Vector3(1.7, 0.08, 0.16), wood_dark, Vector3(0.0, 0.96, 2.4)))
 	dock.add_child(BuildingFactory3D.box(Vector3(1.7, 0.08, 0.16), wood_dark, Vector3(0.0, 0.96, -1.7)))
@@ -1625,166 +1671,204 @@ func _build_edge_wall(parent: Node3D, rock: Material, snow: Material, t0: float,
 
 
 func _add_canyon_entrance_wall(parent: Node3D, rock: Material, snow: Material) -> void:
-	# Lower canyon mouth: stone city wall blocking the opening, readable above bottom HUD.
+	# Canyon mouth on the lower rim: rock cheeks open a gap, a timber-and-stone
+	# city wall seals it. Readable from a short south pan above the bottom HUD.
 	var root := Node3D.new()
 	root.name = "CanyonEntrance"
 	parent.add_child(root)
-	var radial := Vector3(sin(ENTRANCE_T), 0.0, cos(ENTRANCE_T)).normalized()
-	# Face outward along entrance bearing (ENTRANCE_T is atan2-style from rim helpers).
-	var gate_pos := Vector3(2.5, 0.0, 18.8)
-	var yaw := atan2(radial.x, radial.z)
+
+	var anchor := _rim_anchor(ENTRANCE_T)
+	# Radial must match _rim_anchor (cos/sin), not swapped sin/cos.
+	var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
 	var tangent := Vector3(-radial.z, 0.0, radial.x)
-	var wood := BuildingFactory3D.make_mat(Color(0.30, 0.20, 0.12), 0.82)
-	var wood_dark := BuildingFactory3D.make_mat(Color(0.16, 0.11, 0.08), 0.75)
-	var stone := BuildingFactory3D.make_mat(Color(0.40, 0.42, 0.46), 0.88)
-	var stone_dark := BuildingFactory3D.make_mat(Color(0.28, 0.30, 0.34), 0.92)
-	var lamp_mat := BuildingFactory3D.make_mat(Color(1.0, 0.72, 0.35), 0.2, 0.0, Color(1.0, 0.55, 0.2), 2.8)
+	# Sit just inside the lowered mouth so the wall plugs the gap.
+	var gate_pos := Vector3(anchor.x, 0.0, anchor.z) - radial * 11.0
+	var yaw := atan2(radial.x, radial.z)
 
-	# Main curtain wall
-	var wall := MeshInstance3D.new()
-	wall.name = "EntranceWall"
-	var wall_mesh := BoxMesh.new()
-	wall_mesh.size = Vector3(16.5, 4.2, 1.8)
-	wall.mesh = wall_mesh
-	wall.material_override = stone
-	wall.position = gate_pos + Vector3(0, 2.1, 0)
-	wall.rotation.y = yaw
-	root.add_child(wall)
+	var stone := BuildingFactory3D.make_mat(Color(0.38, 0.40, 0.44), 0.90)
+	var stone_warm := BuildingFactory3D.make_mat(Color(0.46, 0.42, 0.36), 0.88)
+	var wood := BuildingFactory3D.make_mat(Color(0.32, 0.22, 0.14), 0.84)
+	var wood_dark := BuildingFactory3D.make_mat(Color(0.16, 0.11, 0.08), 0.78)
+	var iron := BuildingFactory3D.make_mat(Color(0.22, 0.22, 0.24), 0.55, 0.35)
+	var lamp_mat := BuildingFactory3D.make_mat(Color(1.0, 0.72, 0.35), 0.2, 0.0, Color(1.0, 0.55, 0.2), 2.6)
 
-	# Inner thickness so it reads as masonry, not a fence strip
-	var inner := MeshInstance3D.new()
-	var imesh := BoxMesh.new()
-	imesh.size = Vector3(15.2, 3.4, 1.1)
-	inner.mesh = imesh
-	inner.material_override = stone_dark
-	inner.position = gate_pos - radial * 0.95 + Vector3(0, 1.7, 0)
-	inner.rotation.y = yaw
-	root.add_child(inner)
-
-	# Merlons / battlements
-	for i in 9:
-		var u := (float(i) / 8.0 - 0.5) * 14.5
-		if absf(u) < 1.6:
-			continue
-		var merlon := MeshInstance3D.new()
-		var mm := BoxMesh.new()
-		mm.size = Vector3(1.15, 0.95, 1.5)
-		merlon.mesh = mm
-		merlon.material_override = stone
-		merlon.position = gate_pos + tangent * u + Vector3(0, 4.55, 0) - radial * 0.05
-		merlon.rotation.y = yaw
-		root.add_child(merlon)
-		var mcap := MeshInstance3D.new()
-		var mcm := BoxMesh.new()
-		mcm.size = Vector3(1.25, 0.22, 1.6)
-		mcap.mesh = mcm
-		mcap.material_override = snow
-		mcap.position = merlon.position + Vector3(0, 0.55, 0)
-		mcap.rotation.y = yaw
-		root.add_child(mcap)
-
-	# Gatehouse + recessed doors
-	var gatehouse := MeshInstance3D.new()
-	var gh := BoxMesh.new()
-	gh.size = Vector3(4.6, 4.6, 2.4)
-	gatehouse.mesh = gh
-	gatehouse.material_override = stone
-	gatehouse.position = gate_pos + radial * 0.15 + Vector3(0, 2.3, 0)
-	gatehouse.rotation.y = yaw
-	root.add_child(gatehouse)
-
-	var gate := MeshInstance3D.new()
-	gate.name = "GateDoor"
-	var gate_mesh := BoxMesh.new()
-	gate_mesh.size = Vector3(2.8, 3.1, 0.35)
-	gate.mesh = gate_mesh
-	gate.material_override = wood_dark
-	gate.position = gate_pos + radial * 1.15 + Vector3(0, 1.55, 0)
-	gate.rotation.y = yaw
-	root.add_child(gate)
-
-	var arch := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(3.1, 3.4, 0.25)
-	arch.mesh = am
-	arch.material_override = stone_dark
-	arch.position = gate_pos + radial * 1.35 + Vector3(0, 1.8, 0)
-	arch.rotation.y = yaw
-	root.add_child(arch)
-
-	# Twin towers
-	for side in [-1.0, 1.0]:
-		var tower := MeshInstance3D.new()
-		tower.name = "GateTower_%s" % ("L" if side < 0.0 else "R")
-		var tmesh := BoxMesh.new()
-		tmesh.size = Vector3(2.8, 6.4, 2.8)
-		tower.mesh = tmesh
-		tower.material_override = stone
-		tower.position = gate_pos + tangent * (side * 7.6) + Vector3(0, 3.2, 0)
-		tower.rotation.y = yaw
-		root.add_child(tower)
-		var cap := MeshInstance3D.new()
-		var cmesh := BoxMesh.new()
-		cmesh.size = Vector3(3.1, 0.4, 3.1)
-		cap.mesh = cmesh
-		cap.material_override = snow
-		cap.position = tower.position + Vector3(0, 3.4, 0)
-		cap.rotation.y = yaw
-		root.add_child(cap)
-		for ti in range(-1, 2):
-			var tooth := MeshInstance3D.new()
-			var tm := BoxMesh.new()
-			tm.size = Vector3(0.75, 0.6, 0.75)
-			tooth.mesh = tm
-			tooth.material_override = stone
-			tooth.position = tower.position + tangent * (float(ti) * 0.9) + Vector3(0, 3.75, 0)
-			tooth.rotation.y = yaw
-			root.add_child(tooth)
-		var lamp := MeshInstance3D.new()
-		var lmesh := SphereMesh.new()
-		lmesh.radius = 0.22
-		lmesh.height = 0.44
-		lamp.mesh = lmesh
-		lamp.material_override = lamp_mat
-		lamp.position = tower.position + radial * 1.4 + Vector3(0, 0.6, 0)
-		root.add_child(lamp)
-		var light := OmniLight3D.new()
-		light.light_color = Color(1.0, 0.68, 0.32)
-		light.light_energy = 1.5
-		light.omni_range = 7.0
-		light.position = lamp.position + radial * 0.3
-		root.add_child(light)
-
-	# Approach threshold into town
-	var ramp := MeshInstance3D.new()
-	var rm := BoxMesh.new()
-	rm.size = Vector3(6.0, 0.32, 4.5)
-	ramp.mesh = rm
-	var rmat := BuildingFactory3D.make_mat(Color(0.50, 0.48, 0.44), 0.95)
-	ramp.material_override = rmat
-	ramp.position = gate_pos - radial * 2.8 + Vector3(0, 0.16, 0)
-	ramp.rotation.y = yaw
-	root.add_child(ramp)
-
-	# Soft rock cheeks beside the mouth (do not cover the gate)
+	# Rock cheeks flare the mouth (irregular, not matching cubes)
 	for side in [-1.0, 1.0]:
 		var cheek := MeshInstance3D.new()
 		cheek.name = "EntranceRightCheek" if side > 0.0 else "EntranceLeftCheek"
 		var cm := BoxMesh.new()
-		cm.size = Vector3(3.5, 5.5, 4.0)
+		cm.size = Vector3(4.2 + side * 0.0, 7.2, 5.5)
 		cheek.mesh = cm
 		cheek.material_override = rock
-		cheek.position = gate_pos + tangent * (side * 11.5) + radial * 1.5 + Vector3(0, 2.4, 0)
-		cheek.rotation.y = yaw
+		cheek.position = gate_pos + tangent * (side * 9.8) + radial * 2.2 + Vector3(0, 3.2, 0)
+		cheek.rotation.y = yaw + side * 0.18
+		cheek.scale = Vector3(1.0, 1.0 + 0.08 * side, 1.15)
 		root.add_child(cheek)
 		var ccap := MeshInstance3D.new()
 		var ccm := BoxMesh.new()
-		ccm.size = Vector3(3.8, 0.35, 4.3)
+		ccm.size = Vector3(4.6, 0.45, 5.8)
 		ccap.mesh = ccm
 		ccap.material_override = snow
-		ccap.position = cheek.position + Vector3(0, 2.9, 0)
-		ccap.rotation.y = yaw
+		ccap.position = cheek.position + Vector3(0, 3.7, 0)
+		ccap.rotation.y = cheek.rotation.y
 		root.add_child(ccap)
+
+	# Continuous curtain (one mass) with timber top walk
+	var curtain := MeshInstance3D.new()
+	curtain.name = "EntranceWall"
+	var cmesh := BoxMesh.new()
+	cmesh.size = Vector3(13.5, 3.6, 1.55)
+	curtain.mesh = cmesh
+	curtain.material_override = stone
+	curtain.position = gate_pos + Vector3(0, 1.8, 0)
+	curtain.rotation.y = yaw
+	root.add_child(curtain)
+
+	var walk := MeshInstance3D.new()
+	var wmesh := BoxMesh.new()
+	wmesh.size = Vector3(13.2, 0.22, 2.0)
+	walk.mesh = wmesh
+	walk.material_override = wood
+	walk.position = gate_pos - radial * 0.15 + Vector3(0, 3.7, 0)
+	walk.rotation.y = yaw
+	root.add_child(walk)
+
+	# Low continuous parapet (not a row of equal cubes)
+	var parapet := MeshInstance3D.new()
+	var pmesh := BoxMesh.new()
+	pmesh.size = Vector3(13.0, 0.55, 0.45)
+	parapet.mesh = pmesh
+	parapet.material_override = stone_warm
+	parapet.position = gate_pos + radial * 0.55 + Vector3(0, 4.05, 0)
+	parapet.rotation.y = yaw
+	root.add_child(parapet)
+	var psnow := MeshInstance3D.new()
+	var ps := BoxMesh.new()
+	ps.size = Vector3(13.1, 0.16, 0.55)
+	psnow.mesh = ps
+	psnow.material_override = snow
+	psnow.position = parapet.position + Vector3(0, 0.35, 0)
+	psnow.rotation.y = yaw
+	root.add_child(psnow)
+
+	# Sparse uneven merlons (3 only) so it does not read as Lego
+	for u in [-4.5, 0.0, 4.5]:
+		if absf(u) < 0.1:
+			continue
+		var merlon := MeshInstance3D.new()
+		var mm := BoxMesh.new()
+		mm.size = Vector3(1.1, 0.85, 0.7)
+		merlon.mesh = mm
+		merlon.material_override = stone
+		merlon.position = gate_pos + tangent * u + radial * 0.5 + Vector3(0, 4.55, 0)
+		merlon.rotation.y = yaw
+		root.add_child(merlon)
+
+	# Roundish towers (cylinders) flanking the gate
+	for side in [-1.0, 1.0]:
+		var tower := MeshInstance3D.new()
+		tower.name = "GateTower_%s" % ("L" if side < 0.0 else "R")
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.35
+		cyl.bottom_radius = 1.55
+		cyl.height = 6.2
+		cyl.radial_segments = 10
+		tower.mesh = cyl
+		tower.material_override = stone
+		tower.position = gate_pos + tangent * (side * 6.4) + Vector3(0, 3.1, 0)
+		root.add_child(tower)
+		var cap := MeshInstance3D.new()
+		var cc := CylinderMesh.new()
+		cc.top_radius = 1.55
+		cc.bottom_radius = 1.55
+		cc.height = 0.35
+		cc.radial_segments = 10
+		cap.mesh = cc
+		cap.material_override = snow
+		cap.position = tower.position + Vector3(0, 3.25, 0)
+		root.add_child(cap)
+		# Timber brace band
+		var ring := MeshInstance3D.new()
+		var rm := CylinderMesh.new()
+		rm.top_radius = 1.48
+		rm.bottom_radius = 1.48
+		rm.height = 0.28
+		rm.radial_segments = 10
+		ring.mesh = rm
+		ring.material_override = wood
+		ring.position = tower.position + Vector3(0, 1.2, 0)
+		root.add_child(ring)
+		var lamp := MeshInstance3D.new()
+		var lm := SphereMesh.new()
+		lm.radius = 0.2
+		lm.height = 0.4
+		lamp.mesh = lm
+		lamp.material_override = lamp_mat
+		lamp.position = tower.position + radial * 1.55 + Vector3(0, 0.4, 0)
+		root.add_child(lamp)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.68, 0.32)
+		light.light_energy = 1.6
+		light.omni_range = 7.5
+		light.position = lamp.position + radial * 0.25
+		root.add_child(light)
+
+	# Gatehouse with arched dark recess + timber doors (not a flat cube face)
+	var house := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(4.0, 4.4, 2.6)
+	house.mesh = hm
+	house.material_override = stone_warm
+	house.position = gate_pos + radial * 0.2 + Vector3(0, 2.2, 0)
+	house.rotation.y = yaw
+	root.add_child(house)
+
+	var arch := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(2.6, 3.2, 0.5)
+	arch.mesh = am
+	arch.material_override = wood_dark
+	arch.position = gate_pos + radial * 1.45 + Vector3(0, 1.7, 0)
+	arch.rotation.y = yaw
+	root.add_child(arch)
+
+	# Two door leaves
+	for side in [-1.0, 1.0]:
+		var door := MeshInstance3D.new()
+		var dm := BoxMesh.new()
+		dm.size = Vector3(1.15, 2.9, 0.22)
+		door.mesh = dm
+		door.material_override = wood
+		door.position = gate_pos + radial * 1.25 + tangent * (side * 0.65) + Vector3(0, 1.5, 0)
+		door.rotation.y = yaw
+		root.add_child(door)
+		var hinge := MeshInstance3D.new()
+		var hi := BoxMesh.new()
+		hi.size = Vector3(0.08, 0.35, 0.12)
+		hinge.mesh = hi
+		hinge.material_override = iron
+		hinge.position = door.position + tangent * (side * -0.5) + Vector3(0, 0.6, 0)
+		root.add_child(hinge)
+
+	# Snow cap on gatehouse
+	var hcap := MeshInstance3D.new()
+	var hcm := BoxMesh.new()
+	hcm.size = Vector3(4.3, 0.3, 2.9)
+	hcap.mesh = hcm
+	hcap.material_override = snow
+	hcap.position = house.position + Vector3(0, 2.35, 0)
+	hcap.rotation.y = yaw
+	root.add_child(hcap)
+
+	# Inside approach planks
+	var ramp := MeshInstance3D.new()
+	var rmesh := BoxMesh.new()
+	rmesh.size = Vector3(5.2, 0.28, 5.0)
+	ramp.mesh = rmesh
+	ramp.material_override = wood
+	ramp.position = gate_pos - radial * 3.2 + Vector3(0, 0.14, 0)
+	ramp.rotation.y = yaw
+	root.add_child(ramp)
 
 
 func _hide_exterior_scenery() -> void:
