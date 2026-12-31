@@ -52,15 +52,15 @@ func _ready() -> void:
 	await _shot("09_fishing")
 
 	city.city_map.focus_building("hearth")
-	city.city_map.zoom_center(1.25)
+	city.city_map.zoom_center(1.08)
 	await _shot("02_hearth")
 	await _anim("anim_hearth", 4)
 	city.city_map.focus_building("kitchen")
-	city.city_map.zoom_center(1.15)
+	city.city_map.zoom_center(1.05)
 	await _shot("03_kitchen")
 	await _anim("anim_kitchen", 4)
 	city.city_map.focus_building("lumber_camp")
-	city.city_map.zoom_center(1.15)
+	city.city_map.zoom_center(1.08)
 	await _shot("04_lumber")
 	await _anim("anim_lumber", 4)
 
@@ -78,14 +78,14 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 func _shot(name: String) -> void:
-	for i in 10:
+	for i in 18:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OUT, name])
 
 func _anim(prefix: String, frames: int) -> void:
 	for f in frames:
-		for i in 8:
+		for i in 12:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [OUT, prefix, f])

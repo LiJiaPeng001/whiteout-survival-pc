@@ -391,11 +391,24 @@ static func _build_hearth(root: Node3D, name_zh: String) -> void:
 
 	var smoke := _smoke_particles(true)
 	smoke.name = "SmokeFX"
-	smoke.position = Vector3(0, 4.7, -0.15)
+	smoke.position = Vector3(0.08, 4.55, 0.55)
 	root.add_child(smoke)
 	var puff_root := Node3D.new()
 	puff_root.name = "SmokePuffs"
-	puff_root.visible = false
+	puff_root.position = Vector3(0.12, 4.75, 0.80)
+	for i in 5:
+		var smoke_mat := make_mat(Color(0.50, 0.54, 0.60, 1.0), 1.0, 0.0, Color(0.70, 0.74, 0.80), 1.2)
+		smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smoke_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var plume := SphereMesh.new()
+		var rad := 0.085 + float(i) * 0.012
+		plume.radius = rad
+		plume.height = rad * 2.0
+		var curl := 0.13 * sin(float(i) * 1.6)
+		var puff := mesh_instance(plume, smoke_mat, Vector3(curl, 0.08 + float(i) * 0.58, 0.10 * cos(float(i) * 0.7)))
+		puff.set_meta("steam_wisp", true)
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff_root.add_child(puff)
 	root.add_child(puff_root)
 
 	var light := OmniLight3D.new()
@@ -466,27 +479,47 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 		root.add_child(cyl(0.22, 0.16, bowl, Vector3(-1.9 + i * 0.5, 1.12, 1.85), 10))
 		root.add_child(cyl(0.14, 0.05, soup, Vector3(-1.9 + i * 0.5, 1.2, 1.85), 8))
 
-	# Steam/smoke mesh puffs and large SphereMesh particles read as floating gray capsules
-	# in oblique captures. Keep nodes for API compatibility but do not draw blobs.
 	var steam := _steam_particles()
 	steam.name = "SteamFX"
-	steam.emitting = false
-	steam.visible = false
-	steam.position = Vector3(sx, 2.15, sz)
+	steam.position = Vector3(sx, 2.25, sz + 0.20)
 	root.add_child(steam)
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
-	steam_puffs.visible = false
+	steam_puffs.position = Vector3(sx, 2.70, sz + 0.55)
+	for i in 5:
+		var steam_mat := make_mat(Color(0.74, 0.78, 0.84, 1.0), 1.0, 0.0, Color(0.90, 0.93, 0.98), 1.3)
+		steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		steam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var plume := SphereMesh.new()
+		var rad := 0.08 + float(i) * 0.012
+		plume.radius = rad
+		plume.height = rad * 2.0
+		var curl := 0.14 * sin(float(i) * 1.45 + 0.2)
+		var puff := mesh_instance(plume, steam_mat, Vector3(curl, 0.06 + float(i) * 0.55, 0.08 * cos(float(i))))
+		puff.set_meta("steam_wisp", true)
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		steam_puffs.add_child(puff)
 	root.add_child(steam_puffs)
 
 	var smoke := _smoke_particles(false)
 	smoke.name = "SmokeFX"
-	smoke.amount = 8
-	smoke.position = Vector3(0.7, 4.2, -0.2)
+	smoke.position = Vector3(0.7, 4.15, 0.10)
 	root.add_child(smoke)
 	var smoke_puffs := Node3D.new()
 	smoke_puffs.name = "SmokePuffs"
-	smoke_puffs.visible = false
+	smoke_puffs.position = Vector3(0.7, 4.25, 0.25)
+	for i in 4:
+		var sm := make_mat(Color(0.55, 0.59, 0.65, 1.0), 1.0, 0.0, Color(0.76, 0.80, 0.86), 1.0)
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var plume := SphereMesh.new()
+		var rad := 0.07 + float(i) * 0.012
+		plume.radius = rad
+		plume.height = rad * 2.0
+		var puff := mesh_instance(plume, sm, Vector3(0.08 * sin(float(i) * 1.3), 0.08 + float(i) * 0.50, 0.04 * cos(float(i))))
+		puff.set_meta("steam_wisp", true)
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smoke_puffs.add_child(puff)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
@@ -735,26 +768,29 @@ static func _fire_particles() -> GPUParticles3D:
 
 static func _smoke_particles(thick: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = 22 if thick else 14
-	p.lifetime = 2.0
-	p.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 8, 6))
+	p.amount = 28 if thick else 16
+	p.lifetime = 2.2
+	p.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 10, 6))
 	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0.08, 1, 0)
-	mat.spread = 10.0
-	mat.initial_velocity_min = 0.4
-	mat.initial_velocity_max = 0.9
-	mat.gravity = Vector3(0.05, 0.45, 0)
-	mat.scale_min = 0.12
-	mat.scale_max = 0.28
-	mat.color = Color(0.72, 0.75, 0.80, 0.32)
+	mat.direction = Vector3(0.04, 1, 0.02)
+	mat.spread = 6.0
+	mat.initial_velocity_min = 0.55
+	mat.initial_velocity_max = 1.15
+	mat.gravity = Vector3(0.02, 0.60, 0)
+	mat.scale_min = 0.06
+	mat.scale_max = 0.12
+	mat.color = Color(0.70, 0.74, 0.80, 0.70) if thick else Color(0.82, 0.86, 0.90, 0.55)
 	p.process_material = mat
 	var draw := SphereMesh.new()
-	draw.radius = 0.06
-	draw.height = 0.12
+	draw.radius = 0.04
+	draw.height = 0.08
 	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.78, 0.81, 0.86, 0.28)
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.albedo_color = Color(0.58, 0.62, 0.68, 1.0)
+	dmat.emission_enabled = true
+	dmat.emission = Color(0.72, 0.76, 0.82)
+	dmat.emission_energy_multiplier = 0.9
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	draw.material = dmat
 	p.draw_pass_1 = draw
 	return p
@@ -762,14 +798,15 @@ static func _smoke_particles(thick: bool) -> GPUParticles3D:
 
 static func _steam_particles() -> GPUParticles3D:
 	var p := _smoke_particles(false)
-	p.amount = 12
-	p.lifetime = 1.1
+	p.amount = 24
+	p.lifetime = 1.55
 	var mat := p.process_material as ParticleProcessMaterial
-	mat.color = Color(0.90, 0.93, 0.96, 0.22)
-	mat.initial_velocity_min = 0.35
-	mat.initial_velocity_max = 0.7
-	mat.scale_min = 0.08
-	mat.scale_max = 0.18
+	mat.color = Color(0.96, 0.98, 1.0, 0.70)
+	mat.initial_velocity_min = 0.50
+	mat.initial_velocity_max = 0.95
+	mat.scale_min = 0.05
+	mat.scale_max = 0.10
+	mat.spread = 5.0
 	return p
 
 
