@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled, cull_disabled;
 
-uniform vec3 rock_dark : source_color = vec3(0.04, 0.06, 0.12);
-uniform vec3 rock_mid : source_color = vec3(0.09, 0.13, 0.22);
-uniform vec3 rock_light : source_color = vec3(0.16, 0.20, 0.32);
-uniform vec3 rock_cool : source_color = vec3(0.08, 0.12, 0.20);
+uniform vec3 rock_dark : source_color = vec3(0.08, 0.11, 0.20);
+uniform vec3 rock_mid : source_color = vec3(0.16, 0.22, 0.34);
+uniform vec3 rock_light : source_color = vec3(0.28, 0.34, 0.46);
+uniform vec3 rock_cool : source_color = vec3(0.14, 0.20, 0.32);
 uniform vec3 snow_col : source_color = vec3(0.78, 0.82, 0.90);
 uniform float snow_line : hint_range(0.0, 20.0) = 9.2;
 
@@ -49,7 +49,8 @@ void fragment() {
 	col *= facet;
 	float up = smoothstep(0.82, 0.98, n.y);
 	float snow = up * (0.40 + 0.45 * noise(vec2(along * 0.45, world_pos.y * 0.35)));
-	snow *= smoothstep(4.0, 11.0, world_pos.y);
+	snow *= smoothstep(2.5, 9.0, world_pos.y);
+	snow += up * 0.35 * smoothstep(0.55, 0.95, n.y);
 	// Keep near-vertical faces dark rock; snow only on ledges/tops.
 	float vertical = 1.0 - smoothstep(0.15, 0.55, abs(n.y));
 	col = mix(col, rock_dark * 0.85, vertical * 0.35);

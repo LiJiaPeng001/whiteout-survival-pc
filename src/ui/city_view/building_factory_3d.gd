@@ -394,8 +394,11 @@ static func _build_hearth(root: Node3D, name_zh: String) -> void:
 	smoke.name = "SmokeFX"
 	smoke.position = Vector3(0.12, 4.75, 0.85)
 	root.add_child(smoke)
+	smoke.visible = false
 	var puff_root := Node3D.new()
 	puff_root.name = "SmokePuffs"
+	puff_root.position = Vector3(0.12, 4.85, 0.85)
+	_add_soft_plume(puff_root, 7, 0.62, 0.46, Color(0.80, 0.84, 0.90), 0.50)
 	root.add_child(puff_root)
 
 	var light := OmniLight3D.new()
@@ -471,9 +474,12 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	steam.name = "SteamFX"
 	steam.position = Vector3(sx, 2.55, sz + 0.55)
 	steam.amount = 36
+	steam.visible = false
 	root.add_child(steam)
 	var steam_puffs := Node3D.new()
 	steam_puffs.name = "SteamPuffs"
+	steam_puffs.position = Vector3(sx, 2.25, sz + 0.25)
+	_add_soft_plume(steam_puffs, 6, 0.50, 0.40, Color(0.96, 0.98, 1.0), 0.55)
 	root.add_child(steam_puffs)
 
 	# Chimney plume: soft light wisp, cool-gray so it reads on snow (not beads, not capsule).
@@ -498,9 +504,12 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 			sdmat.albedo_color = Color(0.88, 0.91, 0.95, 1.0)
 			sdmat.emission = Color(0.80, 0.84, 0.90)
 			sdmat.emission_energy_multiplier = 0.70
+	smoke.visible = false
 	root.add_child(smoke)
 	var smoke_puffs := Node3D.new()
 	smoke_puffs.name = "SmokePuffs"
+	smoke_puffs.position = Vector3(0.55, 5.05, -0.35)
+	_add_soft_plume(smoke_puffs, 7, 0.58, 0.44, Color(0.86, 0.89, 0.94), 0.55)
 	root.add_child(smoke_puffs)
 
 	var kl := OmniLight3D.new()
@@ -860,3 +869,32 @@ static func _sawdust_particles() -> GPUParticles3D:
 	draw.material = dmat
 	p.draw_pass_1 = draw
 	return p
+
+
+
+## Soft rising plume made of billboard quads with a radial falloff texture.
+## Replaces the large overlapping particle quads that collapsed into a gray blob.
+static func _add_soft_plume(parent: Node3D, count: int, rise: float, size0: float, tint: Color, alpha: float) -> void:
+	var tex := _soft_plume_texture()
+	for i in count:
+		var f := float(i) / float(maxi(count - 1, 1))
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_texture = tex
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, alpha * (1.0 - 0.55 * f))
+		mat.emission_enabled = true
+		mat.emission = tint
+		mat.emission_energy_multiplier = 0.35
+		var q := QuadMesh.new()
+		var w := size0 * (0.75 + 0.9 * f)
+		q.size = Vector2(w, w * 1.35)
+		q.material = mat
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.position = Vector3(0.16 * sin(float(i) * 1.5), 0.05 + float(i) * rise, 0.06 * cos(float(i) * 1.2))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("steam_wisp", true)
+		parent.add_child(mi)

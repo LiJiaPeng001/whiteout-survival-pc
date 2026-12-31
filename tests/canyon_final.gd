@@ -44,12 +44,17 @@ func _ready() -> void:
 	world._apply_camera()
 	await _shot("12_farthest_pan_opposite")
 	world.reset_view()
-	var spot: Node3D = world.get_node("FishingSpot")
-	world._pivot = spot.position + Vector3(0.2, 0.0, 0.1)
-	world._distance = 15.0
-	world._yaw = -20.0
-	world._apply_camera()
-	await _shot("09_fishing")
+	var spot: Node3D = world.get_node_or_null("FishingSpot")
+	if spot == null:
+		push_error("NO_FISHING_SPOT")
+		print("NO_FISHING_SPOT")
+	else:
+		world._pivot = spot.position + Vector3(0.2, 0.0, 0.1)
+		world._distance = 15.0
+		world._yaw = -20.0
+		world._apply_camera()
+		await _shot("09_fishing")
+		print("SHOT_09_OK")
 
 	city.city_map.focus_building("hearth")
 	city.city_map.zoom_center(1.08)

@@ -66,6 +66,9 @@ func _rebuild() -> void:
 	_rebuild_fishing()
 	_add_contact_shadows()
 	_rebuild_drifts()
+	_shape_town_ground()
+	_add_edge_rock()
+	_hide_exterior_scenery()
 	_apply_camera()
 
 
@@ -718,7 +721,8 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		# Screen-left (~t 2.48) and screen-right (~t 5.60) at yaw 38 — force dark rock faces here.
 		var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.85, 2.0))
 		var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.90, 2.0))
-		var side_face := maxf(left_arc, right_arc)
+		var fish_arc := exp(-pow(_ang_diff(t, 4.72) / 0.75, 2.0))
+		var side_face := maxf(left_arc, maxf(right_arc, fish_arc))
 		var foot_out := 2.35 + 0.70 * near_cam + 0.45 * opp_side + 1.10 * side_face
 		var protrude := (_buttress(t, 0) * 0.85 + _rib(t, 0) * 1.05 + _buttress(t, 1) * 0.55)
 		protrude += 1.25 * side_face * (0.55 + 0.45 * sin(t * 7.0 + 1.1))
@@ -758,12 +762,17 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		pts.append(anchor + radial * (wall0 - 0.20 + jag * 0.20) + Vector3(0, top + lip_j * 0.18, 0))
 		rings.append(pts)
 		var thick := 0.55 + 0.22 * sin(t * 2.4 + 0.3) + 0.12 * sin(t * 5.8)
-		# Keep snow cap short on left/right so rock face stays visible.
-		thick *= 1.0 - 0.92 * side_face
-		if side_face > 0.35:
-			thick = 0.08
-		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, lip_j * 0.15, 0) + radial * 0.20
-		var cap_h := 0.28 + 0.14 * sin(t * 3.0 + 0.2) + 0.10 * sin(t * 7.2)
+		# CliffSnowCap was a huge pale shelf. On left/right/fishing keep only a broken lip.
+		if side_face > 0.20:
+			thick = 0.12 + 0.35 * absf(sin(t * 9.0 + 0.4))
+			if absf(sin(t * 6.5)) < 0.15:
+				thick = 0.02
+		else:
+			thick *= 0.85
+		var snow_lip: Vector3 = pts[pts.size() - 1] - Vector3(0, lip_j * 0.15, 0) + radial * 0.08
+		var cap_h := 0.18 + 0.22 * absf(sin(t * 5.5 + 0.2)) * (0.35 + 0.65 * (1.0 - side_face))
+		if side_face > 0.20:
+			cap_h = 0.08 + 0.28 * maxf(0.0, sin(t * 7.2 + 1.1))
 		outer_top.append(snow_lip + radial * thick + Vector3(0, cap_h, 0))
 		var inward := 0.04 + 0.03 * sin(t * 3.2)
 		lip_drop.append(snow_lip - radial * inward + Vector3(0, 0.02 + 0.02 * sin(t * 5.0), 0))
@@ -919,93 +928,137 @@ func _add_irregular_rock(parent: Node3D, rock: Material, snow: Material, pos: Ve
 
 
 func _add_facing_cliff_walls(parent: Node3D, rock: Material, snow: Material) -> void:
-	# Irregular inward-facing rock on left/right/fishing arcs — not a regular grid wall.
-	var arcs: Array = [
-		{"c": 2.48, "w": 1.05, "name": "LeftCliff"},
-		{"c": 5.60, "w": 1.05, "name": "RightCliff"},
-		{"c": 4.72, "w": 0.85, "name": "FishCliff"},
+	# Camera-facing irregular rock walls with broken snow lips + mid-face snow shelves.
+	# Proof (cf11b_proof): LeftCliff owns default left silhouette — hide_LeftCliff restores pale Ground.
+	# FishingSpot is at (1.4, 0, -12.8); FishCliff sits behind it as an amphitheater.
+	var specs: Array = [
+		# default yaw ~38° screen-left / screen-right
+		{"dir": Vector3(-0.82, 0.0, 0.57).normalized(), "name": "LeftCliff", "lat": 7.8, "dist": 10.15, "h": 19.0},
+		{"dir": Vector3(0.82, 0.0, -0.57).normalized(), "name": "RightCliff", "lat": 7.4, "dist": 10.4, "h": 18.5},
+		# behind fishing pond (far -Z), wide enough for yaw -20 fishing cam
+		{"dir": Vector3(0.08, 0.0, -1.0).normalized(), "name": "FishCliff", "lat": 9.2, "dist": 15.2, "h": 16.0},
+		# fishing-camera left (yaw -20 look: screen-left ~ +X / slightly -Z)
+		{"dir": Vector3(0.92, 0.0, -0.38).normalized(), "name": "FishLeftCliff", "lat": 6.2, "dist": 13.2, "h": 15.5},
 	]
-	for arc in arcs:
-		var center: float = arc["c"]
-		var width: float = arc["w"]
+	for spec in specs:
+		var center_dir: Vector3 = spec["dir"]
+		var tangent := Vector3(-center_dir.z, 0.0, center_dir.x)
+		var dist: float = spec["dist"]
+		var lat: float = spec["lat"]
+		var wall_h: float = spec["h"]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_smooth_group(-1)
 		var snow_st := SurfaceTool.new()
 		snow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var cols := 14
-		var prev_col: Array[Vector3] = []
+		var rows := 9
+		var grid: Array = []
 		for i in cols + 1:
 			var u := float(i) / float(cols)
-			var t := center + (u - 0.5) * width * 2.0
-			var anchor := _rim_anchor(t)
-			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
-			var tangent := Vector3(-radial.z, 0.0, radial.x)
-			var top := _rim_top(t) + 7.2
-			# Uneven column heights and ledge counts — break the lattice look.
-			var rows := 5 + int(absf(sin(t * 6.3 + float(i))) * 3.0)
+			var across := (u - 0.5) * lat
+			# jagged silhouette — not a regular grid ridge
+			var jag_u := 0.85 * sin(u * 13.0 + dist * 0.7) + 0.55 * sin(u * 27.0 + 1.3) + 0.35 * sin(u * 41.0)
 			var col: Array[Vector3] = []
 			for j in rows + 1:
 				var v := float(j) / float(rows)
-				var y := -0.35 + top * (0.06 + 0.94 * v)
+				var y := -0.35 + wall_h * v + 2.2 * sin(u * 7.0 + float(j) * 0.9) * v * (1.0 - v * 0.3)
+				# shelves: push out on some bands so top normals catch snow in the rock shader
 				var shelf := 0.0
-				var ledge_hit := sin(t * 5.1 + float(j) * 2.7 + float(i) * 0.9)
-				if ledge_hit > 0.35:
-					shelf = 0.45 + 0.55 * ledge_hit
-				elif ledge_hit < -0.45:
-					shelf = -0.55 * absf(ledge_hit)
-				var jag := 0.85 * sin(t * 4.2 + float(j) * 1.7) + 0.55 * sin(u * 17.0 + float(j) * 0.8)
-				jag += 0.35 * sin(t * 11.0 + float(i) * 3.0)
-				# Keep the face near the Ground perimeter so default view sees vertical rock, not floor.
-				var out := -0.35 + 0.55 * absf(sin(t * 3.4 + u * 5.0)) + jag * 0.40 + shelf
-				var p := anchor + radial * out + tangent * (0.28 * sin(t * 8.5 + float(j) * 1.1)) + Vector3(0, y, 0)
+				var band := sin(u * 9.0 + float(j) * 1.7 + dist)
+				var band2 := sin(u * 19.0 + float(j) * 3.1)
+				if band > 0.15 and v > 0.25 and v < 0.92:
+					shelf = 0.7 + 1.1 * band + 0.35 * band2
+				elif band < -0.4:
+					shelf = -0.85 * absf(band)
+				# occasional deep recess for broken look
+				if sin(u * 31.0 + float(j)) > 0.82:
+					shelf -= 1.1
+				var out := jag_u + shelf + 0.55 * sin(float(j) * 1.4 + u * 4.5)
+				var p := center_dir * (dist + out * 0.40) + tangent * (across + 0.35 * sin(float(j) * 1.9 + u * 3.0))
+				p.y = y
 				var xz := Vector2(p.x, p.z).length()
-				if xz < 12.6:
-					p = p * (12.6 / maxf(xz, 0.01))
-					p.y = y
-				elif xz > 14.2:
-					p = Vector3(p.x, y, p.z) * (14.2 / xz)
+				# keep outside building ring (~10) except FishCliff which is far south
+				var min_r := 10.3
+				if str(spec["name"]).begins_with("Fish"):
+					min_r = 11.5
+				if xz < min_r:
+					p = Vector3(p.x, y, p.z) * (min_r / maxf(xz, 0.01))
 					p.y = y
 				col.append(p)
-			if prev_col.size() > 0:
-				var r0 := mini(prev_col.size(), col.size()) - 1
-				for j in r0:
-					var a: Vector3 = prev_col[mini(j, prev_col.size() - 1)]
-					var b: Vector3 = col[mini(j, col.size() - 1)]
-					var c: Vector3 = col[mini(j + 1, col.size() - 1)]
-					var d: Vector3 = prev_col[mini(j + 1, prev_col.size() - 1)]
-					st.add_vertex(a)
-					st.add_vertex(d)
-					st.add_vertex(c)
-					st.add_vertex(a)
-					st.add_vertex(c)
-					st.add_vertex(b)
-				# Broken snow lip on the top edge only
-				var a_top: Vector3 = prev_col[prev_col.size() - 1]
-				var b_top: Vector3 = col[col.size() - 1]
-				var rad_a := Vector3(a_top.x, 0, a_top.z).normalized()
-				var rad_b := Vector3(b_top.x, 0, b_top.z).normalized()
-				var lift := 0.25 + 0.35 * absf(sin(t * 7.0 + float(i)))
-				var a2 := a_top + Vector3(0, lift, 0) + rad_a * (0.35 + 0.45 * absf(sin(t * 9.0)))
-				var b2 := b_top + Vector3(0, lift * 0.85, 0) + rad_b * (0.30 + 0.50 * absf(cos(t * 8.0)))
-				var a3 := a_top + rad_a * 0.08 + Vector3(0, 0.04, 0)
-				var b3 := b_top + rad_b * 0.08 + Vector3(0, 0.04, 0)
-				snow_st.add_vertex(a3)
-				snow_st.add_vertex(a2)
-				snow_st.add_vertex(b2)
-				snow_st.add_vertex(a3)
-				snow_st.add_vertex(b2)
-				snow_st.add_vertex(b3)
-			prev_col = col
+			grid.append(col)
+		for i in cols:
+			for j in rows:
+				var a: Vector3 = grid[i][j]
+				var b: Vector3 = grid[i + 1][j]
+				var c: Vector3 = grid[i + 1][j + 1]
+				var d: Vector3 = grid[i][j + 1]
+				st.add_vertex(a)
+				st.add_vertex(d)
+				st.add_vertex(c)
+				st.add_vertex(a)
+				st.add_vertex(c)
+				st.add_vertex(b)
+				# mid-face snow shelves: whenever a row is a strong shelf band, add a snow slab on top of the ledge
+				var vmid := (float(j) + 0.5) / float(rows)
+				var umid := (float(i) + 0.5) / float(cols)
+				var shelf_n := sin(umid * 9.0 + float(j) * 1.7 + dist)
+				if shelf_n > 0.35 and vmid > 0.30 and vmid < 0.88 and sin(umid * 14.0 + float(j)) > -0.2:
+					var rad := center_dir
+					var lift := 0.12 + 0.18 * absf(sin(float(i) * 2.7))
+					var out_s := 0.35 + 0.55 * shelf_n
+					var a_s := a + Vector3(0, lift, 0) + rad * 0.05
+					var b_s := b + Vector3(0, lift, 0) + rad * 0.05
+					var a_o := a + Vector3(0, lift + 0.08, 0) + rad * out_s
+					var b_o := b + Vector3(0, lift + 0.06, 0) + rad * (out_s * 0.9)
+					snow_st.add_vertex(a_s)
+					snow_st.add_vertex(a_o)
+					snow_st.add_vertex(b_o)
+					snow_st.add_vertex(a_s)
+					snow_st.add_vertex(b_o)
+					snow_st.add_vertex(b_s)
+				# broken uneven top snow lip
+				if j >= rows - 1:
+					var gap := sin(float(i) * 5.3 + dist * 1.1) + 0.35 * sin(float(i) * 11.0)
+					if gap < -0.65:
+						continue  # missing chunks
+					if gap > 0.75 and sin(float(i) * 3.0) > 0.3:
+						continue  # extra gaps for irregularity
+					var lift2 := 0.45 + 1.35 * absf(sin(float(i) * 2.9 + 0.7))
+					var out_a := 0.75 + 1.45 * absf(sin(float(i) * 4.1))
+					var out_b := 0.65 + 1.55 * absf(cos(float(i) * 3.7 + 0.4))
+					var rad_a := Vector3(a.x, 0, a.z).normalized()
+					var rad_b := Vector3(b.x, 0, b.z).normalized()
+					# overhang lip with height jitter
+					var a2 := a + Vector3(0, lift2, 0) + rad_a * out_a
+					var b2 := b + Vector3(0, lift2 * (0.55 + 0.55 * absf(sin(float(i) * 1.8))), 0) + rad_b * out_b
+					var a3 := a + Vector3(0, 0.08, 0) + rad_a * 0.08
+					var b3 := b + Vector3(0, 0.08, 0) + rad_b * 0.08
+					# top crust
+					snow_st.add_vertex(a3)
+					snow_st.add_vertex(a2)
+					snow_st.add_vertex(b2)
+					snow_st.add_vertex(a3)
+					snow_st.add_vertex(b2)
+					snow_st.add_vertex(b3)
+					# drooping underside for thickness
+					var a4 := a2 - Vector3(0, 0.35 + 0.25 * absf(sin(float(i))), 0) + rad_a * 0.15
+					var b4 := b2 - Vector3(0, 0.30 + 0.20 * absf(cos(float(i))), 0) + rad_b * 0.12
+					snow_st.add_vertex(a2)
+					snow_st.add_vertex(a4)
+					snow_st.add_vertex(b4)
+					snow_st.add_vertex(a2)
+					snow_st.add_vertex(b4)
+					snow_st.add_vertex(b2)
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
-		mi.name = str(arc["name"])
+		mi.name = str(spec["name"])
 		mi.mesh = st.commit()
 		mi.material_override = rock
 		parent.add_child(mi)
 		snow_st.generate_normals()
 		var sm := MeshInstance3D.new()
-		sm.name = str(arc["name"]) + "Snow"
+		sm.name = str(spec["name"]) + "Snow"
 		sm.mesh = snow_st.commit()
 		sm.material_override = snow
 		parent.add_child(sm)
@@ -1029,7 +1082,9 @@ func _rebuild_canyon() -> void:
 	snow_mat.set_shader_parameter("snow_warm", Color(0.74, 0.75, 0.84))
 
 	_add_canyon_cliff(canyon, rock_mat, snow_cap)
-	_add_facing_cliff_walls(canyon, rock_mat, snow_cap)
+	var facing_snow := BuildingFactory3D.make_mat(Color(0.90, 0.93, 0.98), 0.96)
+	facing_snow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_facing_cliff_walls(canyon, rock_mat, facing_snow)
 
 	# Outer snow is the plateau the canyon is cut into, almost level with the rim.
 	var ost := SurfaceTool.new()
@@ -1045,19 +1100,23 @@ func _rebuild_canyon() -> void:
 			var t := float(i) / float(outer_steps) * TAU
 			var anchor := _rim_anchor(t)
 			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
-			var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.90, 2.0))
-			var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.95, 2.0))
-			var side_face := maxf(left_arc, right_arc)
-			var thick := 3.8 + 0.70 * sin(t * 2.6 + 0.3) + 0.35 * sin(t * 6.2)
+			var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.85, 2.0))
+			var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.90, 2.0))
+			var fish_arc := exp(-pow(_ang_diff(t, 4.72) / 0.75, 2.0))
+			var side_face := maxf(left_arc, maxf(right_arc, fish_arc))
+			# Diagnosis: OuterSnowPlateau painted the pale left slope. Keep it OFF the
+			# left/right/fishing silhouette — start far out and drop below the view.
+			var thick := 4.2 + 0.70 * sin(t * 2.6 + 0.3) + 0.35 * sin(t * 6.2)
 			thick += 2.4 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-			thick += 4.5 * side_face
-			thick += 1.0 * exp(-pow(_ang_diff(t, 4.5) / 0.90, 2.0))
-			var lip := anchor + radial * (2.20 + 0.35 * sin(t * 8.0) + 1.80 * side_face)
+			thick += 10.0 * side_face
+			var lip := anchor + radial * (2.8 + 0.35 * sin(t * 8.0) + 4.5 * side_face)
 			var p := lip + radial * (thick + float(rr))
-			var h := _rim_top(t) - 5.8 - 0.22 * float(rr) - 2.2 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-			h -= 6.5 * side_face
-			h += 0.35 * sin(p.x * 0.14 + 0.4) * cos(p.z * 0.12) * clampf(float(rr) / 8.0, 0.0, 1.0)
-			h += 0.20 * sin(p.x * 0.30 - p.z * 0.20) * clampf(float(rr) / 10.0, 0.0, 1.0)
+			var h := _rim_top(t) - 6.2 - 0.25 * float(rr) - 2.2 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+			h -= 14.0 * side_face
+			if side_face > 0.25 and float(rr) < 12.0:
+				h -= 8.0
+			h += 0.35 * sin(p.x * 0.14 + 0.4) * cos(p.z * 0.12) * clampf(float(rr) / 8.0, 0.0, 1.0) * (1.0 - side_face)
+			h += 0.20 * sin(p.x * 0.30 - p.z * 0.20) * clampf(float(rr) / 10.0, 0.0, 1.0) * (1.0 - side_face)
 			ring.append(Vector3(p.x, h, p.z))
 		grid.append(ring)
 	for r_i in rings.size() - 1:
@@ -1236,3 +1295,282 @@ func _rebuild_drifts() -> void:
 		m.rotation.y = rng.randf() * TAU
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
+
+
+
+# ---- cf12a: pit edge -------------------------------------------------------
+# The town Ground is a 24.8 square. Its corners reach radius ~17.5, far past the
+# rim (12.9) on the lower-left foreground and the fishing-left side, so the
+# camera sees a pale snow field there instead of the pit edge.
+
+func _square_edge_radius(t: float) -> float:
+	var dx := cos(t)
+	var dz := sin(t) * 0.96
+	var s := INF
+	if absf(dx) > 0.0001:
+		s = minf(s, 12.4 / absf(dx))
+	if absf(dz) > 0.0001:
+		s = minf(s, 12.4 / absf(dz))
+	return s * Vector2(dx, dz).length()
+
+
+func _edge_weight(t: float, center: float, half_width: float, feather: float) -> float:
+	var d := absf(_ang_diff(t, center))
+	if d <= half_width:
+		return 1.0
+	return 1.0 - smoothstep(half_width, half_width + feather, d)
+
+
+func _perimeter_keep() -> Array:
+	# [building center, radius of ground that must stay under it]
+	return [
+		[Vector3(-12.0, 0.0, 8.0), 16.6],
+		[Vector3(-2.0, 0.0, 10.0), 13.2],
+		[Vector3(6.0, 0.0, 10.0), 13.4],
+		[Vector3(12.0, 0.0, 6.0), 15.2],
+	]
+
+
+func _ground_edge_radius(t: float) -> float:
+	# Lower-left foreground corner (around t 2.2) and fishing-left corner (around t 3.93).
+	var w := maxf(_edge_weight(t, 2.12, 0.62, 0.22), _edge_weight(t, 3.98, 0.40, 0.20))
+	var jag := 0.30 * sin(t * 9.0 + 0.6) + 0.18 * sin(t * 17.0 + 1.9) + 0.12 * sin(t * 29.0)
+	var target := _rim_radius(t) + 0.55 + jag
+	var sq := _square_edge_radius(t)
+	var edge := lerpf(sq, target, w)
+	# Never cut the floor out from under a perimeter building (march hall sits at r~14.4).
+	for bp in _perimeter_keep():
+		var c: Vector3 = bp[0]
+		var bt := atan2(c.z / 0.96, c.x)
+		var d := absf(_ang_diff(t, bt))
+		var keep_r: float = bp[1]
+		if d < 0.34:
+			edge = maxf(edge, lerpf(keep_r, target, smoothstep(0.16, 0.34, d)))
+	return minf(sq, edge)
+
+
+func _shape_town_ground() -> void:
+	if ground == null:
+		return
+	var steps := 192
+	var rings := [0.0, 0.35, 0.7, 0.9, 1.0]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid: Array = []
+	for rf in rings:
+		var ring: Array[Vector3] = []
+		for i in steps:
+			var t := float(i) / float(steps) * TAU
+			var rr: float = _ground_edge_radius(t) * float(rf)
+			ring.append(Vector3(cos(t) * rr, 0.0, sin(t) * rr * 0.96))
+		grid.append(ring)
+	for i in steps:
+		var j := (i + 1) % steps
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(grid[0][j])
+		st.add_vertex(grid[0][i])
+	for r_i in rings.size() - 1:
+		for i in steps:
+			var j := (i + 1) % steps
+			var a: Vector3 = grid[r_i][i]
+			var b: Vector3 = grid[r_i][j]
+			var c: Vector3 = grid[r_i + 1][j]
+			var d: Vector3 = grid[r_i + 1][i]
+			st.add_vertex(a)
+			st.add_vertex(b)
+			st.add_vertex(c)
+			st.add_vertex(a)
+			st.add_vertex(c)
+			st.add_vertex(d)
+	st.generate_normals()
+	ground.mesh = st.commit()
+
+
+func _edge_point(t: float, radius: float) -> Vector3:
+	return Vector3(cos(t) * radius, 0.0, sin(t) * radius * 0.96)
+
+
+func _add_edge_rock() -> void:
+	var canyon := get_node_or_null("Canyon")
+	if canyon == null:
+		return
+	var old := canyon.get_node_or_null("EdgeRock")
+	if old:
+		old.queue_free()
+	var root := Node3D.new()
+	root.name = "EdgeRock"
+	canyon.add_child(root)
+	var rock := _rock_material(20.0)
+	var snow := BuildingFactory3D.make_mat(Color(0.86, 0.89, 0.95), 0.96)
+	snow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Lower-left foreground: rock rim just outside march hall / ore pit, inside the old square corner.
+	_build_edge_wall(root, rock, snow, 1.50, 2.66, "LowerLeftEdge")
+	# Fishing-left corner.
+	_build_edge_wall(root, rock, snow, 3.62, 4.36, "FishLeftEdge")
+
+
+func _build_edge_wall(parent: Node3D, rock: Material, snow: Material, t0: float, t1: float, wall_name: String) -> void:
+	var cols := 30
+	var rows := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var snow_st := SurfaceTool.new()
+	snow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid: Array = []
+	var tops: Array[float] = []
+	var bases: Array[Vector3] = []
+	var radials: Array[Vector3] = []
+	for i in cols + 1:
+		var u := float(i) / float(cols)
+		var t := lerpf(t0, t1, u)
+		# Taper the ends so the wall does not stop as a flat cut.
+		var taper := smoothstep(0.0, 0.16, u) * smoothstep(0.0, 0.16, 1.0 - u)
+		var base_r := _ground_edge_radius(t) + 0.35
+		var base := _edge_point(t, base_r)
+		var radial := Vector3(base.x, 0.0, base.z).normalized()
+		var tangent := Vector3(-radial.z, 0.0, radial.x)
+		var h := 6.2 + 1.6 * sin(t * 3.1 + 0.4) + 1.1 * sin(t * 7.3 + 1.2) + 0.6 * sin(t * 13.0)
+		h = maxf(h, 4.2) * (0.25 + 0.75 * taper)
+		var col: Array[Vector3] = []
+		for j in rows + 1:
+			var v := float(j) / float(rows)
+			var jag := 0.55 * sin(t * 6.0 + float(j) * 1.3) + 0.35 * sin(t * 15.0 + float(j) * 2.1)
+			var ledge := 0.0
+			var band := sin(t * 8.0 + float(j) * 1.9)
+			if band > 0.25 and v > 0.15 and v < 0.9:
+				ledge = 0.45 + 0.6 * band
+			elif band < -0.35:
+				ledge = -0.4
+			# Slightly battered face: foot a bit inward, upper part steps back and forth.
+			var out := -0.25 + 0.35 * v + jag * 0.6 + ledge
+			var p := base + radial * out + tangent * (0.25 * sin(t * 11.0 + float(j)))
+			p.y = -0.6 + (h + 0.6) * v
+			col.append(p)
+		grid.append(col)
+		tops.append(h)
+		bases.append(base)
+		radials.append(radial)
+	for i in cols:
+		for j in rows:
+			var a: Vector3 = grid[i][j]
+			var b: Vector3 = grid[i + 1][j]
+			var c: Vector3 = grid[i + 1][j + 1]
+			var d: Vector3 = grid[i][j + 1]
+			st.add_vertex(a)
+			st.add_vertex(d)
+			st.add_vertex(c)
+			st.add_vertex(a)
+			st.add_vertex(c)
+			st.add_vertex(b)
+	# Broken uneven snow lip: irregular overhanging chunks, gaps between them.
+	for i in cols:
+		var u := (float(i) + 0.5) / float(cols)
+		var gap := sin(float(i) * 2.3 + 0.4) + 0.5 * sin(float(i) * 5.1)
+		if gap < -0.55:
+			continue
+		if u < 0.08 or u > 0.92:
+			continue
+		var a: Vector3 = grid[i][rows]
+		var b: Vector3 = grid[i + 1][rows]
+		var ra: Vector3 = radials[i]
+		var rb: Vector3 = radials[i + 1]
+		var out_a := 0.55 + 0.9 * absf(sin(float(i) * 1.7 + 0.3))
+		var out_b := 0.55 + 0.9 * absf(sin(float(i + 1) * 1.7 + 0.3))
+		var lift_a := 0.25 + 0.55 * absf(sin(float(i) * 2.1))
+		var lift_b := 0.25 + 0.55 * absf(sin(float(i + 1) * 2.1))
+		var a_in := a - ra * 0.35
+		var b_in := b - rb * 0.35
+		var a_out := a + ra * out_a + Vector3(0, lift_a, 0)
+		var b_out := b + rb * out_b + Vector3(0, lift_b, 0)
+		snow_st.add_vertex(a_in)
+		snow_st.add_vertex(a_out)
+		snow_st.add_vertex(b_out)
+		snow_st.add_vertex(a_in)
+		snow_st.add_vertex(b_out)
+		snow_st.add_vertex(b_in)
+		# underside lip thickness
+		var a_dn := a_out - Vector3(0, 0.35 + 0.2 * absf(sin(float(i))), 0) - ra * 0.1
+		var b_dn := b_out - Vector3(0, 0.35 + 0.2 * absf(sin(float(i + 1))), 0) - rb * 0.1
+		snow_st.add_vertex(a_out)
+		snow_st.add_vertex(a_dn)
+		snow_st.add_vertex(b_dn)
+		snow_st.add_vertex(a_out)
+		snow_st.add_vertex(b_dn)
+		snow_st.add_vertex(b_out)
+	# Snow patches on a few mid-face ledges.
+	for i in cols:
+		for j in range(2, rows - 1):
+			var band := sin(((float(i) + 0.5) / float(cols)) * (t1 - t0) * 8.0 + t0 * 8.0 + float(j) * 1.9)
+			if band < 0.55 or sin(float(i) * 3.7 + float(j)) < 0.1:
+				continue
+			var a: Vector3 = grid[i][j]
+			var b: Vector3 = grid[i + 1][j]
+			var ra: Vector3 = radials[i]
+			snow_st.add_vertex(a - ra * 0.1 + Vector3(0, 0.08, 0))
+			snow_st.add_vertex(a - ra * 0.55 + Vector3(0, 0.16, 0))
+			snow_st.add_vertex(b - ra * 0.55 + Vector3(0, 0.14, 0))
+			snow_st.add_vertex(a - ra * 0.1 + Vector3(0, 0.08, 0))
+			snow_st.add_vertex(b - ra * 0.55 + Vector3(0, 0.14, 0))
+			snow_st.add_vertex(b - ra * 0.1 + Vector3(0, 0.08, 0))
+	# Outer skirt: dark rock dropping away behind the crest so a cut corner never shows background.
+	var skirt := SurfaceTool.new()
+	skirt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	skirt.set_smooth_group(-1)
+	for i in cols:
+		var a: Vector3 = grid[i][rows]
+		var b: Vector3 = grid[i + 1][rows]
+		var ra: Vector3 = radials[i]
+		var rb: Vector3 = radials[i + 1]
+		var a2 := a + ra * 3.0 + Vector3(0, -1.2, 0)
+		var b2 := b + rb * 3.0 + Vector3(0, -1.2, 0)
+		var a3 := a + ra * 9.0 + Vector3(0, -9.0, 0)
+		var b3 := b + rb * 9.0 + Vector3(0, -9.0, 0)
+		for tri in [[a, a2, b2], [a, b2, b], [a2, a3, b3], [a2, b3, b2]]:
+			skirt.add_vertex(tri[0])
+			skirt.add_vertex(tri[1])
+			skirt.add_vertex(tri[2])
+	skirt.generate_normals()
+	var sk := MeshInstance3D.new()
+	sk.name = wall_name + "Skirt"
+	sk.mesh = skirt.commit()
+	sk.material_override = rock
+	parent.add_child(sk)
+
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = wall_name
+	mi.mesh = st.commit()
+	mi.material_override = rock
+	parent.add_child(mi)
+	snow_st.generate_normals()
+	var sm := MeshInstance3D.new()
+	sm.name = wall_name + "Snow"
+	sm.mesh = snow_st.commit()
+	sm.material_override = snow
+	parent.add_child(sm)
+
+
+func _hide_exterior_scenery() -> void:
+	# Trees, logs and props standing past the pit edge (outside the rim) are hidden.
+	var roots: Array = [decor_root, get_node_or_null("Canyon"), get_node_or_null("SnowDrifts")]
+	for r in roots:
+		if r == null:
+			continue
+		for c in (r as Node).get_children():
+			if not (c is Node3D):
+				continue
+			var n := c as Node3D
+			if String(n.name) in ["CliffRock", "CliffSnowCap", "OuterSnowPlateau", "EdgeRock"]:
+				continue
+			var is_drift := String((r as Node).name) == "SnowDrifts"
+			if n is MeshInstance3D and not is_drift:
+				continue  # generated rock masses stay
+			var pos := n.position
+			var t := atan2(pos.z / 0.96, pos.x)
+			var rr := Vector2(pos.x, pos.z).length()
+			var limit := _rim_radius(t) + 0.2
+			if r == decor_root or String((r as Node).name) == "SnowDrifts":
+				limit = maxf(_ground_edge_radius(t) + 0.6, _rim_radius(t) - 0.4)
+			if rr > limit and rr > 11.0:
+				n.visible = false
