@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled, cull_disabled;
 
-uniform vec3 rock_dark : source_color = vec3(0.06, 0.09, 0.18);
-uniform vec3 rock_mid : source_color = vec3(0.12, 0.17, 0.30);
-uniform vec3 rock_light : source_color = vec3(0.20, 0.26, 0.40);
-uniform vec3 rock_cool : source_color = vec3(0.14, 0.20, 0.30);
-uniform vec3 snow_col : source_color = vec3(0.82, 0.86, 0.93);
+uniform vec3 rock_dark : source_color = vec3(0.04, 0.06, 0.12);
+uniform vec3 rock_mid : source_color = vec3(0.09, 0.13, 0.22);
+uniform vec3 rock_light : source_color = vec3(0.16, 0.20, 0.32);
+uniform vec3 rock_cool : source_color = vec3(0.08, 0.12, 0.20);
+uniform vec3 snow_col : source_color = vec3(0.78, 0.82, 0.90);
 uniform float snow_line : hint_range(0.0, 20.0) = 9.2;
 
 varying vec3 world_pos;
@@ -34,27 +34,25 @@ float noise(vec2 p) {
 void fragment() {
 	vec3 n = normalize(world_normal);
 	float along = world_pos.x * 0.85 + world_pos.z * 0.65;
-	float blotch = noise(vec2(along * 0.22, world_pos.y * 0.28));
-	float fine = noise(vec2(along * 0.85, world_pos.y * 0.7));
+	float blotch = noise(vec2(along * 0.18, world_pos.y * 0.22));
+	float fine = noise(vec2(along * 0.95, world_pos.y * 0.55));
 	vec3 col = mix(rock_dark, rock_mid, blotch);
-	col = mix(col, rock_cool, smoothstep(0.4, 0.85, fine) * 0.45);
-	col = mix(col, rock_light, smoothstep(0.62, 0.92, blotch) * 0.35);
-	// faint, warped strata, not regular horizontal steps
-	float strata = sin(world_pos.y * 0.9 + blotch * 5.0 + along * 0.35) * 0.5 + 0.5;
-	col = mix(col, rock_dark, smoothstep(0.38, 0.86, strata) * 0.48);
-	// vertical cracks
-	float crack = smoothstep(0.74, 0.9, noise(vec2(along * 1.15, world_pos.y * 0.12)));
-	col = mix(col, rock_dark, crack * 0.75);
-	float vcrack = smoothstep(0.78, 0.93, noise(vec2(along * 2.4, world_pos.y * 0.08)));
-	col = mix(col, rock_dark * 0.7, vcrack * 0.65);
-	float facet = 0.72 + 0.42 * abs(n.x) + 0.22 * abs(n.z) + 0.10 * n.y;
+	col = mix(col, rock_cool, smoothstep(0.35, 0.8, fine) * 0.40);
+	col = mix(col, rock_light, smoothstep(0.68, 0.95, blotch) * 0.28);
+	float strata = sin(world_pos.y * 0.75 + blotch * 6.0 + along * 0.40) * 0.5 + 0.5;
+	col = mix(col, rock_dark, smoothstep(0.35, 0.88, strata) * 0.55);
+	float crack = smoothstep(0.72, 0.92, noise(vec2(along * 1.35, world_pos.y * 0.10)));
+	col = mix(col, rock_dark * 0.65, crack * 0.80);
+	float vcrack = smoothstep(0.76, 0.94, noise(vec2(along * 2.6, world_pos.y * 0.07)));
+	col = mix(col, rock_dark * 0.55, vcrack * 0.70);
+	float facet = 0.68 + 0.38 * abs(n.x) + 0.26 * abs(n.z) + 0.08 * n.y;
 	col *= facet;
-	// Snow only on near-horizontal ledge tops; keep vertical faces dark.
-	float up = smoothstep(0.82, 0.97, n.y);
-	float snow = up * (0.55 + 0.45 * noise(vec2(along * 0.55, world_pos.y * 0.4)));
-	snow *= smoothstep(2.0, 8.0, world_pos.y);
-	col = mix(col, snow_col, clamp(snow, 0.0, 1.0) * 0.88);
+	float up = smoothstep(0.78, 0.96, n.y);
+	float snow = up * (0.50 + 0.50 * noise(vec2(along * 0.45, world_pos.y * 0.35)));
+	snow *= smoothstep(3.0, 9.0, world_pos.y);
+	col = mix(col, snow_col, clamp(snow, 0.0, 1.0) * 0.82);
 	ALBEDO = col;
-	EMISSION = col * 0.28;
-	ROUGHNESS = 0.94;
+	EMISSION = col * 0.12;
+	ROUGHNESS = 0.96;
 }
+
