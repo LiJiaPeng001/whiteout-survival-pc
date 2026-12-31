@@ -42,7 +42,7 @@ func _build_world() -> void:
 	environment.background_color = Color(0.55, 0.70, 0.86)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.75, 0.82, 0.9)
-	environment.ambient_light_energy = 0.7
+	environment.ambient_light_energy = 0.35
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = environment
 	_world.add_child(env)
@@ -50,14 +50,14 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.65
 	sun.shadow_enabled = true
 	_world.add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "FillLight"
 	fill.rotation_degrees = Vector3(-20, -120, 0)
-	fill.light_energy = 0.35
+	fill.light_energy = 0.3
 	fill.light_color = Color(0.7, 0.8, 0.95)
 	_world.add_child(fill)
 
@@ -67,7 +67,7 @@ func _build_world() -> void:
 	plane.size = Vector2(64, 64)
 	ground.mesh = plane
 	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.72, 0.80, 0.88)
+	gmat.albedo_color = Color(0.68, 0.76, 0.84)
 	gmat.roughness = 0.95
 	ground.material_override = gmat
 	_world.add_child(ground)
@@ -99,7 +99,7 @@ func _build_world() -> void:
 
 	var cam := Camera3D.new()
 	cam.name = "Camera3D"
-	cam.fov = 42.0
+	cam.fov = 40.0
 	cam.current = true
 	_world.add_child(cam)
 

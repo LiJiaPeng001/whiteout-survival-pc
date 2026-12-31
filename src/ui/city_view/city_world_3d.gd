@@ -6,9 +6,9 @@ signal building_selected(building_uid: String)
 const TILE := 2.0
 const MIN_DIST := 14.0
 const MAX_DIST := 48.0
-const DEFAULT_DIST := 28.0
-const PITCH_DEG := -44.0
-const YAW_DEG := 42.0
+const DEFAULT_DIST := 26.0
+const PITCH_DEG := -40.0
+const YAW_DEG := 38.0
 
 var _buildings: Dictionary = {} # uid -> Node3D
 var _selected_uid := ""
@@ -19,6 +19,7 @@ var _dragging := false
 var _drag_from := Vector2.ZERO
 var _pivot_from := Vector3.ZERO
 var _rotating := false
+var _hovered_uid := ""
 
 @onready var camera: Camera3D = $Camera3D
 @onready var sun: DirectionalLight3D = $Sun
@@ -106,9 +107,9 @@ func _rebuild_decor() -> void:
 		"res://assets/kenney/nature/tree_pineDefaultB.glb",
 		"res://assets/kenney/nature/tree_pineRoundA.glb",
 		"res://assets/kenney/nature/tree_pineRoundB.glb",
-		"res://assets/kenney/nature/tree_pineTallA.glb",
 		"res://assets/kenney/nature/tree_pineSmallA.glb",
 		"res://assets/kenney/nature/tree_pineSmallB.glb",
+		"res://assets/kenney/nature/tree_pineTallA.glb",
 		"res://assets/kenney/nature/tree_cone.glb",
 	]
 	var rock_paths := [
@@ -118,25 +119,37 @@ func _rebuild_decor() -> void:
 		"res://assets/kenney/nature/rock_smallB.glb",
 		"res://assets/kenney/nature/rock_tallA.glb",
 	]
+	var building_pts: Array[Vector3] = []
+	for def in DataLoader.buildings:
+		var map_pos: Array = def.get("map_pos", [0, 0])
+		building_pts.append(Vector3(float(map_pos[0]) * TILE, 0.0, float(map_pos[1]) * TILE))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261231
-	# Ring of pines around the settlement
-	for i in 28:
+	var placed := 0
+	var attempts := 0
+	while placed < 22 and attempts < 200:
+		attempts += 1
 		var ang := rng.randf() * TAU
-		var rad := rng.randf_range(14.0, 22.0)
+		var rad := rng.randf_range(17.0, 24.0)
 		var pos := Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
-		_spawn_glb(tree_paths[i % tree_paths.size()], pos, rng.randf_range(5.5, 7.5), rng.randf() * TAU)
-	# Inner accent trees
+		if _too_close_to_buildings(pos, building_pts, 4.5):
+			continue
+		_spawn_glb(tree_paths[placed % tree_paths.size()], pos, rng.randf_range(2.2, 3.2), rng.randf() * TAU)
+		placed += 1
 	for i in 10:
 		var ang := rng.randf() * TAU
-		var rad := rng.randf_range(9.0, 12.5)
+		var rad := rng.randf_range(15.0, 23.0)
 		var pos := Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
-		_spawn_glb(tree_paths[(i + 3) % tree_paths.size()], pos, rng.randf_range(4.5, 6.0), rng.randf() * TAU)
-	for i in 12:
-		var ang := rng.randf() * TAU
-		var rad := rng.randf_range(8.0, 20.0)
-		var pos := Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
-		_spawn_glb(rock_paths[i % rock_paths.size()], pos, rng.randf_range(3.5, 5.0), rng.randf() * TAU)
+		if _too_close_to_buildings(pos, building_pts, 3.8):
+			continue
+		_spawn_glb(rock_paths[i % rock_paths.size()], pos, rng.randf_range(2.4, 3.6), rng.randf() * TAU)
+
+
+func _too_close_to_buildings(pos: Vector3, building_pts: Array[Vector3], min_dist: float) -> bool:
+	for bp in building_pts:
+		if pos.distance_to(bp) < min_dist:
+			return true
+	return false
 
 
 func _spawn_glb(path: String, pos: Vector3, scale: float, yaw: float) -> void:
@@ -168,13 +181,16 @@ func _refresh_building(node: Node3D, uid: String, sim: CitySim) -> void:
 	var built := bool(b.get("built", false))
 	var upgrading := float(b.get("upgrade_remaining", 0.0)) > 0.0
 	var level := int(b.get("level", 1))
-	var subtitle: Label3D = node.get_node_or_null("Subtitle")
-	var label: Label3D = node.get_node_or_null("Label")
+	var plate: Node3D = node.get_node_or_null("Nameplate")
+	var subtitle: Label3D = null
+	if plate:
+		subtitle = plate.get_node_or_null("Subtitle")
 	if not built:
 		_set_built_visual(node, false)
 		if subtitle:
 			subtitle.text = "建造中 %.0fs" % float(b.get("upgrade_remaining", 0.0)) if upgrading else "未建造"
 		_set_fx(node, false, false, false)
+		_update_nameplate_visibility(node, uid)
 		return
 	_set_built_visual(node, true)
 	if subtitle:
@@ -191,15 +207,24 @@ func _refresh_building(node: Node3D, uid: String, sim: CitySim) -> void:
 				subtitle.text = "Lv%d · 工位 %d/%d" % [level, sim.count_assigned(uid), slots]
 			else:
 				subtitle.text = "Lv%d" % level
-	# animations
 	if uid == "hearth":
 		_set_fx(node, sim.hearth_on, sim.hearth_on, false)
+		var flames: Node3D = node.get_node_or_null("Flames")
+		if flames:
+			flames.visible = sim.hearth_on
+		var puffs: Node3D = node.get_node_or_null("SmokePuffs")
+		if puffs:
+			puffs.visible = sim.hearth_on
 		var light: OmniLight3D = node.get_node_or_null("FireLight")
 		if light:
 			light.visible = sim.hearth_on
-			light.light_energy = 3.4 if sim.hearth_max_power else 2.4
+			light.light_energy = 6.5 if sim.hearth_max_power else 5.0
 	elif uid == "kitchen":
 		_set_fx(node, false, true, true)
+		for n in ["SteamPuffs", "SmokePuffs"]:
+			var puff: Node3D = node.get_node_or_null(n)
+			if puff:
+				puff.visible = true
 	elif uid == "lumber_camp":
 		var working := sim.count_assigned(uid) > 0
 		_set_fx(node, false, false, false)
@@ -209,8 +234,7 @@ func _refresh_building(node: Node3D, uid: String, sim: CitySim) -> void:
 		var saw: Node3D = node.get_node_or_null("SawPivot")
 		if saw:
 			saw.set_meta("spinning", working)
-	if label:
-		label.visible = true
+	_update_nameplate_visibility(node, uid)
 
 
 func _set_built_visual(node: Node3D, built: bool) -> void:
@@ -235,6 +259,8 @@ func _set_fx(node: Node3D, fire: bool, smoke: bool, steam: bool) -> void:
 		st.emitting = steam
 
 
+
+
 func set_selected(uid: String) -> void:
 	_selected_uid = uid
 	for id in _buildings:
@@ -242,6 +268,16 @@ func set_selected(uid: String) -> void:
 		var ring: MeshInstance3D = node.get_node_or_null("SelectRing")
 		if ring:
 			ring.visible = id == uid
+		_update_nameplate_visibility(node, id)
+
+
+func _update_nameplate_visibility(node: Node3D, uid: String) -> void:
+	var plate: Node3D = node.get_node_or_null("Nameplate")
+	if plate == null:
+		return
+	plate.visible = uid == _selected_uid or uid == _hovered_uid
+
+
 
 
 func focus_building(uid: String) -> void:
@@ -286,40 +322,58 @@ func _setup_environment(night: bool, blizzard: bool) -> void:
 	if sun == null:
 		return
 	if night:
-		sun.light_energy = 0.35
+		sun.light_energy = 0.45
 		sun.light_color = Color(0.45, 0.55, 0.85)
-		fill_light.light_energy = 0.25
+		fill_light.light_energy = 0.4
 		camera.environment = null
 		if world_env and world_env.environment:
 			world_env.environment.background_mode = Environment.BG_COLOR
 			world_env.environment.background_color = Color(0.08, 0.1, 0.18) if not blizzard else Color(0.12, 0.16, 0.24)
 			world_env.environment.ambient_light_color = Color(0.25, 0.3, 0.45)
-			world_env.environment.ambient_light_energy = 0.55
+			world_env.environment.ambient_light_energy = 0.4
 	else:
-		sun.light_energy = 1.15 if not blizzard else 0.7
+		sun.light_energy = 1.45 if not blizzard else 0.85
 		sun.light_color = Color(1.0, 0.96, 0.9) if not blizzard else Color(0.85, 0.9, 0.95)
-		fill_light.light_energy = 0.35
+		fill_light.light_energy = 0.28
 		if world_env and world_env.environment:
 			world_env.environment.background_mode = Environment.BG_COLOR
 			world_env.environment.background_color = Color(0.62, 0.75, 0.88) if not blizzard else Color(0.7, 0.78, 0.86)
 			world_env.environment.ambient_light_color = Color(0.75, 0.82, 0.9)
-			world_env.environment.ambient_light_energy = 0.7
+			world_env.environment.ambient_light_energy = 0.45
 	if ground:
 		var mat := ground.material_override as StandardMaterial3D
 		if mat:
-			mat.albedo_color = Color(0.72, 0.80, 0.88) if not night else Color(0.32, 0.38, 0.52)
+			mat.albedo_color = Color(0.68, 0.76, 0.84) if not night else Color(0.28, 0.34, 0.46)
 
 
 func _process(delta: float) -> void:
+	var tsec := Time.get_ticks_msec() * 0.001
 	for uid in _buildings:
 		var node: Node3D = _buildings[uid]
 		var saw: Node3D = node.get_node_or_null("SawPivot")
 		if saw and bool(saw.get_meta("spinning", false)):
-			saw.rotate_y(delta * 6.0)
+			saw.rotate_x(delta * 9.0)
 		var ember: MeshInstance3D = node.get_node_or_null("Ember")
 		if ember and ember.visible:
-			var pulse := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.008)
+			var pulse := 0.9 + 0.12 * sin(tsec * 8.0)
 			ember.scale = Vector3.ONE * pulse
+		var flames: Node3D = node.get_node_or_null("Flames")
+		if flames and flames.visible:
+			for i in flames.get_child_count():
+				var ch := flames.get_child(i)
+				if ch is Node3D:
+					var s := 0.92 + 0.12 * sin(tsec * 10.0 + i * 1.3)
+					(ch as Node3D).scale = Vector3(s, 0.9 + 0.2 * sin(tsec * 12.0 + i), s)
+		for puff_name in ["SmokePuffs", "SteamPuffs"]:
+			var puffs: Node3D = node.get_node_or_null(puff_name)
+			if puffs and puffs.visible:
+				for i in puffs.get_child_count():
+					var ch := puffs.get_child(i)
+					if ch is Node3D:
+						var bob := 0.05 * sin(tsec * 2.5 + i)
+						(ch as Node3D).position.y = (ch as Node3D).get_meta("base_y", (ch as Node3D).position.y) + bob
+						if not ch.has_meta("base_y"):
+							ch.set_meta("base_y", (ch as Node3D).position.y - bob)
 
 
 func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
@@ -339,22 +393,24 @@ func handle_input(event: InputEvent, viewport_size: Vector2) -> void:
 			zoom_center(1.12)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_center(1.0 / 1.12)
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		var delta_px: Vector2 = mm.position - _drag_from
-		if _rotating:
-			_yaw += delta_px.x * 0.25
-			_drag_from = mm.position
-			_apply_camera()
+		if _dragging:
+			var delta_px: Vector2 = mm.position - _drag_from
+			if _rotating:
+				_yaw += delta_px.x * 0.25
+				_drag_from = mm.position
+				_apply_camera()
+			else:
+				var right := Vector3(cos(deg_to_rad(_yaw)), 0, -sin(deg_to_rad(_yaw)))
+				var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
+				var sens := _distance * 0.0025
+				_pivot = _pivot_from - right * delta_px.x * sens - forward * delta_px.y * sens
+				_pivot.x = clampf(_pivot.x, -30.0, 30.0)
+				_pivot.z = clampf(_pivot.z, -30.0, 30.0)
+				_apply_camera()
 		else:
-			# Pan along ground plane relative to camera yaw
-			var right := Vector3(cos(deg_to_rad(_yaw)), 0, -sin(deg_to_rad(_yaw)))
-			var forward := Vector3(sin(deg_to_rad(_yaw)), 0, cos(deg_to_rad(_yaw)))
-			var sens := _distance * 0.0025
-			_pivot = _pivot_from - right * delta_px.x * sens - forward * delta_px.y * sens
-			_pivot.x = clampf(_pivot.x, -30.0, 30.0)
-			_pivot.z = clampf(_pivot.z, -30.0, 30.0)
-			_apply_camera()
+			_hover_pick(mm.position, viewport_size)
 
 
 func _try_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:
@@ -377,3 +433,27 @@ func _try_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:
 			building_selected.emit(uid)
 			return
 		node = node.get_parent()
+
+
+func _hover_pick(screen_pos: Vector2, viewport_size: Vector2) -> void:
+	if camera == null:
+		return
+	var from := camera.project_ray_origin(screen_pos)
+	var dir := camera.project_ray_normal(screen_pos)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 200.0)
+	query.collision_mask = 1
+	var hit := space.intersect_ray(query)
+	var uid := ""
+	if not hit.is_empty():
+		var node: Node = hit.get("collider") as Node
+		while node:
+			if node.has_meta("building_uid"):
+				uid = str(node.get_meta("building_uid"))
+				break
+			node = node.get_parent()
+	if uid == _hovered_uid:
+		return
+	_hovered_uid = uid
+	for id in _buildings:
+		_update_nameplate_visibility(_buildings[id], id)

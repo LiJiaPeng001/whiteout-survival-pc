@@ -60,6 +60,7 @@ func _ready() -> void:
 	if city_map.has_signal("building_selected"):
 		city_map.building_selected.connect(_on_building_selected)
 	detail_panel.visible = false
+	_sync_map_margins()
 	_add_hero_buttons()
 	_setup_quest_tracker()
 	_setup_research_button()
@@ -402,6 +403,7 @@ func _on_building_selected(uid: String) -> void:
 	_selected_uid = uid
 	_detail_signature = ""
 	detail_panel.visible = true
+	_sync_map_margins()
 	if city_map.has_method("set_selected"):
 		city_map.set_selected(uid)
 	_populate_detail(uid)
@@ -410,8 +412,16 @@ func _on_building_selected(uid: String) -> void:
 func _hide_detail() -> void:
 	detail_panel.visible = false
 	_selected_uid = ""
+	_sync_map_margins()
 	if city_map.has_method("set_selected"):
 		city_map.set_selected("")
+
+
+func _sync_map_margins() -> void:
+	if city_map == null:
+		return
+	# Keep the town full-width unless the detail panel is open.
+	city_map.offset_right = -360.0 if detail_panel.visible else -16.0
 
 
 func _populate_detail(uid: String) -> void:
