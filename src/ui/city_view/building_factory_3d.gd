@@ -15,17 +15,26 @@ static func _kit_texture(kit: String) -> Texture2D:
 
 static func paint_kenney(node: Node, kit: String) -> void:
 	var tex := _kit_texture(kit)
-	if tex == null:
-		return
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh:
 			for i in mi.mesh.get_surface_count():
 				var mat: Material = mi.get_active_material(i)
-				if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture == null:
+				if mat is BaseMaterial3D:
 					var bm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-					bm.albedo_texture = tex
-					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+					# Kenney nature glTFs ship metallicFactor 1. With no reflection probe those
+					# faces render as solid black rocks and trees in daylight.
+					bm.metallic = 0.0
+					bm.roughness = 0.88
+					if tex != null and bm.albedo_texture == null:
+						bm.albedo_texture = tex
+						bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+					if kit == "nature":
+						var n := str(bm.resource_name)
+						if n.begins_with("dirt") or n.begins_with("woodBark"):
+							bm.albedo_color = Color(0.46, 0.32, 0.22)
+						elif n.begins_with("leafs") or n.begins_with("grass"):
+							bm.albedo_color = Color(0.22, 0.48, 0.40)
 					mi.set_surface_override_material(i, bm)
 	for child in node.get_children():
 		paint_kenney(child, kit)
@@ -423,7 +432,7 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var dark := make_mat(Color(0.24, 0.1, 0.08), 0.75)
 	var snow := make_mat(Color(0.9, 0.93, 0.97), 0.96)
 	var glow := make_mat(Color(1.0, 0.78, 0.28), 0.35, 0.0, Color(1.0, 0.6, 0.15), 2.2)
-	var iron := make_mat(Color(0.12, 0.12, 0.14), 0.35, 0.55)
+	var iron := make_mat(Color(0.34, 0.35, 0.38), 0.48, 0.12)
 	var board := make_mat(Color(0.62, 0.44, 0.24), 0.8)
 	var brick := brick_mat()
 	var bowl := make_mat(Color(0.86, 0.78, 0.58), 0.6)
@@ -476,11 +485,14 @@ static func _build_kitchen(root: Node3D, name_zh: String, map_size: Vector2) -> 
 	var steam_edge := make_mat(Color(0.62, 0.72, 0.82, 0.55), 1.0)
 	steam_edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in 6:
+	# Thin rising wisps rather than one white cloud.
+	for i in 7:
 		var plume := SphereMesh.new()
-		plume.radius = 0.26 + i * 0.045
-		plume.height = plume.radius * 2.4
-		var puff := mesh_instance(plume, steam_mat, Vector3(0.08 * sin(i * 1.3), 0.12 + i * 0.32, 0.03 * cos(i)))
+		plume.radius = 0.055 + float(i) * 0.018
+		plume.height = 0.55 + float(i) * 0.08
+		var curl := 0.10 * sin(float(i) * 0.95)
+		var puff := mesh_instance(plume, steam_mat if i % 2 == 0 else steam_edge, Vector3(curl, 0.12 + i * 0.42, 0.05 * cos(float(i) * 0.8)))
+		puff.set_meta("steam_wisp", true)
 		steam_puffs.add_child(puff)
 	root.add_child(steam_puffs)
 

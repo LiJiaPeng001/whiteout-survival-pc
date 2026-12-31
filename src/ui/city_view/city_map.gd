@@ -65,6 +65,8 @@ func _build_world() -> void:
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(120, 120)
+	plane.subdivide_width = 48
+	plane.subdivide_depth = 48
 	ground.mesh = plane
 	var gmat := ShaderMaterial.new()
 	gmat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
@@ -72,7 +74,7 @@ func _build_world() -> void:
 	_world.add_child(ground)
 
 	# Soft snow mounds as low discs
-	var snow_mat := BuildingFactory3D.make_mat(Color(0.88, 0.92, 0.97), 0.98)
+	var snow_mat := BuildingFactory3D.make_mat(Color(0.74, 0.81, 0.89), 0.98)
 	for i in 16:
 		var mound := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
