@@ -23,4 +23,4 @@ Upstream:
 
 暖核, 炊房, 伐木场, 木屋, barracks and other settlement buildings are original low-poly models built in Godot from primitive meshes for this project. They are not copied from Whiteout Survival.
 
-Flat 2D sprites under `assets/town/` are unused leftovers from an earlier top-down draft.
+An earlier flat 2D top-down town draft was discarded; the shipped city view is the 3D oblique town.
