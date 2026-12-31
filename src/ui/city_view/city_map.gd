@@ -63,10 +63,12 @@ func _build_world() -> void:
 
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
+	# Must stay inside the canyon rim. A 120x120 plane painted the pale left "slope"
+	# the camera sees past the town — confirmed by hide diagnosis (cf10_hide).
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(120, 120)
-	plane.subdivide_width = 48
-	plane.subdivide_depth = 48
+	plane.size = Vector2(24.8, 24.8)
+	plane.subdivide_width = 36
+	plane.subdivide_depth = 36
 	ground.mesh = plane
 	var gmat := ShaderMaterial.new()
 	gmat.shader = load("res://src/ui/city_view/snow_ground.gdshader")
@@ -84,7 +86,7 @@ func _build_world() -> void:
 		mound.mesh = cyl
 		mound.material_override = snow_mat
 		var ang := i * TAU / 16.0
-		var rad := 5.0 + (i % 5) * 2.5
+		var rad := 4.2 + (i % 5) * 1.35
 		mound.position = Vector3(cos(ang) * rad, 0.05, sin(ang) * rad)
 		_world.add_child(mound)
 

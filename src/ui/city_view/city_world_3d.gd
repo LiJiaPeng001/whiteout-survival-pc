@@ -627,15 +627,15 @@ func _rim_radius(t: float) -> float:
 	r += _bay(t, 1.35, 0.32, 1.35)
 	r += _bay(t, 3.20, 0.30, 1.25)
 	r += _bay(t, 5.55, 0.34, 1.15)
-	# Pull screen-left/right inward so dark rock enters the default frustum.
+	# Pull screen-left/right to the Ground rim (~13.25) so the camera sees rock, not floor slope.
 	var left_arc := exp(-pow(_ang_diff(t, 2.48) / 0.90, 2.0))
 	var right_arc := exp(-pow(_ang_diff(t, 5.60) / 0.95, 2.0))
-	r -= 1.35 * left_arc
-	r -= 1.10 * right_arc
+	r -= 2.55 * left_arc
+	r -= 2.20 * right_arc
 	# Keep camera-near and opposite sides from collapsing inward over buildings.
-	r += 0.85 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
-	r += 0.55 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
-	return maxf(r, 13.6)
+	r += 1.10 * exp(-pow(_ang_diff(t, 0.35) / 0.95, 2.0))
+	r += 0.70 * exp(-pow(_ang_diff(t, 3.90) / 1.00, 2.0))
+	return maxf(r, 12.9)
 
 
 func _rim_top(t: float) -> float:
@@ -806,11 +806,13 @@ func _add_canyon_cliff(parent: Node3D, rock: Material, snow: Material) -> void:
 		snow_st.add_vertex(cap_under[j])
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
+	mi.name = "CliffRock"
 	mi.mesh = st.commit()
 	mi.material_override = rock
 	parent.add_child(mi)
 	snow_st.generate_normals()
 	var sm := MeshInstance3D.new()
+	sm.name = "CliffSnowCap"
 	sm.mesh = snow_st.commit()
 	sm.material_override = snow
 	parent.add_child(sm)
@@ -917,11 +919,11 @@ func _add_irregular_rock(parent: Node3D, rock: Material, snow: Material, pos: Ve
 
 
 func _add_facing_cliff_walls(parent: Node3D, rock: Material, snow: Material) -> void:
-	# Tall inward-facing irregular rock walls on screen-left, screen-right, and fishing-back.
+	# Irregular inward-facing rock on left/right/fishing arcs — not a regular grid wall.
 	var arcs: Array = [
-		{"c": 2.48, "w": 0.95, "name": "LeftCliff"},
-		{"c": 5.60, "w": 0.95, "name": "RightCliff"},
-		{"c": 4.72, "w": 0.70, "name": "FishCliff"},
+		{"c": 2.48, "w": 1.05, "name": "LeftCliff"},
+		{"c": 5.60, "w": 1.05, "name": "RightCliff"},
+		{"c": 4.72, "w": 0.85, "name": "FishCliff"},
 	]
 	for arc in arcs:
 		var center: float = arc["c"]
@@ -931,65 +933,70 @@ func _add_facing_cliff_walls(parent: Node3D, rock: Material, snow: Material) -> 
 		st.set_smooth_group(-1)
 		var snow_st := SurfaceTool.new()
 		snow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var cols := 18
-		var rows := 8
-		var grid: Array = []
+		var cols := 14
+		var prev_col: Array[Vector3] = []
 		for i in cols + 1:
 			var u := float(i) / float(cols)
 			var t := center + (u - 0.5) * width * 2.0
 			var anchor := _rim_anchor(t)
 			var radial := Vector3(anchor.x, 0.0, anchor.z).normalized()
 			var tangent := Vector3(-radial.z, 0.0, radial.x)
-			var top := _rim_top(t) + 5.5
-			var base_r := 0.35 + 0.85 * absf(sin(t * 5.0 + u * 8.0))
+			var top := _rim_top(t) + 7.2
+			# Uneven column heights and ledge counts — break the lattice look.
+			var rows := 5 + int(absf(sin(t * 6.3 + float(i))) * 3.0)
 			var col: Array[Vector3] = []
 			for j in rows + 1:
 				var v := float(j) / float(rows)
-				var y := -0.6 + top * (0.08 + 0.92 * v)
+				var y := -0.35 + top * (0.06 + 0.94 * v)
 				var shelf := 0.0
-				if j == 3 or j == 6:
-					shelf = 0.55 + 0.35 * absf(sin(t * 7.0 + float(j)))
-				elif j == 4 or j == 5:
-					shelf = -0.35 * absf(cos(t * 6.0 + float(j)))
-				var jag := 0.65 * sin(t * 4.5 + float(j) * 1.3) + 0.40 * sin(u * 20.0 + float(j))
-				var out := base_r + jag * 0.45 + shelf
-				var p := anchor + radial * out + tangent * (0.15 * sin(t * 9.0 + float(j))) + Vector3(0, y, 0)
-				if Vector2(p.x, p.z).length() < 14.2:
-					p = anchor + radial * (out + 1.8) + Vector3(0, y, 0)
+				var ledge_hit := sin(t * 5.1 + float(j) * 2.7 + float(i) * 0.9)
+				if ledge_hit > 0.35:
+					shelf = 0.45 + 0.55 * ledge_hit
+				elif ledge_hit < -0.45:
+					shelf = -0.55 * absf(ledge_hit)
+				var jag := 0.85 * sin(t * 4.2 + float(j) * 1.7) + 0.55 * sin(u * 17.0 + float(j) * 0.8)
+				jag += 0.35 * sin(t * 11.0 + float(i) * 3.0)
+				# Keep the face near the Ground perimeter so default view sees vertical rock, not floor.
+				var out := -0.35 + 0.55 * absf(sin(t * 3.4 + u * 5.0)) + jag * 0.40 + shelf
+				var p := anchor + radial * out + tangent * (0.28 * sin(t * 8.5 + float(j) * 1.1)) + Vector3(0, y, 0)
+				var xz := Vector2(p.x, p.z).length()
+				if xz < 12.6:
+					p = p * (12.6 / maxf(xz, 0.01))
+					p.y = y
+				elif xz > 14.2:
+					p = Vector3(p.x, y, p.z) * (14.2 / xz)
+					p.y = y
 				col.append(p)
-			grid.append(col)
-		for i in cols:
-			for j in rows:
-				var a: Vector3 = grid[i][j]
-				var b: Vector3 = grid[i + 1][j]
-				var c: Vector3 = grid[i + 1][j + 1]
-				var d: Vector3 = grid[i][j + 1]
-				st.add_vertex(a)
-				st.add_vertex(d)
-				st.add_vertex(c)
-				st.add_vertex(a)
-				st.add_vertex(c)
-				st.add_vertex(b)
-				if j >= rows - 1:
-					var up := Vector3(0, 0.35 + 0.20 * absf(sin(float(i) * 1.7)), 0)
-					var rad_a := Vector3(a.x, 0, a.z).normalized()
-					var rad_b := Vector3(b.x, 0, b.z).normalized()
-					var a2 := a + up + rad_a * 0.65
-					var b2 := b + up + rad_b * 0.65
-					var d2 := d + up * 0.4 + rad_a * 0.25
-					var c2 := c + up * 0.4 + rad_b * 0.25
-					snow_st.add_vertex(d)
-					snow_st.add_vertex(d2)
-					snow_st.add_vertex(c2)
-					snow_st.add_vertex(d)
-					snow_st.add_vertex(c2)
-					snow_st.add_vertex(c)
-					snow_st.add_vertex(d2)
-					snow_st.add_vertex(a2)
-					snow_st.add_vertex(b2)
-					snow_st.add_vertex(d2)
-					snow_st.add_vertex(b2)
-					snow_st.add_vertex(c2)
+			if prev_col.size() > 0:
+				var r0 := mini(prev_col.size(), col.size()) - 1
+				for j in r0:
+					var a: Vector3 = prev_col[mini(j, prev_col.size() - 1)]
+					var b: Vector3 = col[mini(j, col.size() - 1)]
+					var c: Vector3 = col[mini(j + 1, col.size() - 1)]
+					var d: Vector3 = prev_col[mini(j + 1, prev_col.size() - 1)]
+					st.add_vertex(a)
+					st.add_vertex(d)
+					st.add_vertex(c)
+					st.add_vertex(a)
+					st.add_vertex(c)
+					st.add_vertex(b)
+				# Broken snow lip on the top edge only
+				var a_top: Vector3 = prev_col[prev_col.size() - 1]
+				var b_top: Vector3 = col[col.size() - 1]
+				var rad_a := Vector3(a_top.x, 0, a_top.z).normalized()
+				var rad_b := Vector3(b_top.x, 0, b_top.z).normalized()
+				var lift := 0.25 + 0.35 * absf(sin(t * 7.0 + float(i)))
+				var a2 := a_top + Vector3(0, lift, 0) + rad_a * (0.35 + 0.45 * absf(sin(t * 9.0)))
+				var b2 := b_top + Vector3(0, lift * 0.85, 0) + rad_b * (0.30 + 0.50 * absf(cos(t * 8.0)))
+				var a3 := a_top + rad_a * 0.08 + Vector3(0, 0.04, 0)
+				var b3 := b_top + rad_b * 0.08 + Vector3(0, 0.04, 0)
+				snow_st.add_vertex(a3)
+				snow_st.add_vertex(a2)
+				snow_st.add_vertex(b2)
+				snow_st.add_vertex(a3)
+				snow_st.add_vertex(b2)
+				snow_st.add_vertex(b3)
+			prev_col = col
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.name = str(arc["name"])
@@ -1066,6 +1073,7 @@ func _rebuild_canyon() -> void:
 			ost.add_vertex(a_ring[j])
 	ost.generate_normals()
 	var outer_mi := MeshInstance3D.new()
+	outer_mi.name = "OuterSnowPlateau"
 	outer_mi.mesh = ost.commit()
 	outer_mi.material_override = snow_mat
 	canyon.add_child(outer_mi)
