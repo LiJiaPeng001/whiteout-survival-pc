@@ -567,7 +567,8 @@ func _finish_return(m: Dictionary, troops: TroopForce, city: CitySim, rest_level
 		city.changed.emit()
 	_push_log("部队返回营地")
 	var kind := str(m.get("kind", "resource"))
-	var victory := kind != "beast" or not rewards.is_empty()
+	# Empty-handed returns, including a depleted resource node, are not a completed gather or win.
+	var victory := not rewards.is_empty()
 	march_finished.emit(kind, victory)
 
 

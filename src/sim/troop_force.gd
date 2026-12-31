@@ -425,7 +425,8 @@ func _tick_training(delta: float) -> void:
 	if finished > 0:
 		var done_label := "晋升完成" if str(job.get("kind", "train")) == "promote" else "训练完成"
 		_push_log("%s %d 名%s%s" % [done_label, finished, get_tier_name_zh(str(job.get("tier", ""))), get_class_name_zh(str(job.get("troop_class", "")))])
-		troops_trained.emit(finished)
+		if str(job.get("kind", "train")) != "promote":
+			troops_trained.emit(finished)
 		changed.emit()
 	if int(job.get("remaining_count", 0)) <= 0:
 		training_queue.remove_at(0)

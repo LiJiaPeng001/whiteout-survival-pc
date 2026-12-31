@@ -391,7 +391,7 @@ func _on_march_finished(kind: String, victory: bool) -> void:
 				quests.add_counter("beast_wins")
 			if beacon != null:
 				beacon.record("beast_win")
-	else:
+	elif victory:
 		if quests != null:
 			quests.add_counter("gathers")
 		if beacon != null:
